@@ -1,0 +1,166 @@
+"""Exact policy evaluation, occupancies and optimal values for :class:`FiniteMDP`.
+
+Nothing in this module samples. These functions are the study's ground truth, so each one is
+tested against an independent computation (closed form, brute force over deterministic
+policies, or Monte Carlo) in ``tests/test_exact.py``.
+
+Conventions
+-----------
+``values[k, s]`` is the expected discounted return collected in the next ``k`` steps from state
+``s``, so ``values[0] = 0`` and ``values[H]`` is the full-horizon value. The study's target is
+
+    J(pi) = rho0 @ values[H]  =  E[ sum_{t<H} gamma^t r_t ].
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from .mdp import FiniteMDP, check_policy
+
+
+def policy_matrices(mdp: FiniteMDP, pi: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """State-to-state transition matrix and expected one-step reward under ``pi``."""
+    pi = check_policy(mdp, pi)
+    P_pi = np.einsum("sa,sat->st", pi, mdp.P)
+    r_pi = np.einsum("sa,sa->s", pi, mdp.R)
+    return P_pi, r_pi
+
+
+def finite_horizon_values(mdp: FiniteMDP, pi: np.ndarray) -> np.ndarray:
+    """``values[k, s]`` for k = 0..H by backward induction (shape (H + 1, S))."""
+    P_pi, r_pi = policy_matrices(mdp, pi)
+    values = np.zeros((mdp.horizon + 1, mdp.n_states))
+    for k in range(1, mdp.horizon + 1):
+        values[k] = r_pi + mdp.gamma * P_pi @ values[k - 1]
+    return values
+
+
+def finite_horizon_q(mdp: FiniteMDP, pi: np.ndarray) -> np.ndarray:
+    """``q[k, s, a]``: take ``a`` now, then follow ``pi``, for k = 1..H steps in total.
+
+    Shape (H + 1, S, A); ``q[0]`` is zero.
+    """
+    values = finite_horizon_values(mdp, pi)
+    q = np.zeros((mdp.horizon + 1, mdp.n_states, mdp.n_actions))
+    q[1:] = mdp.R[None] + mdp.gamma * np.einsum("sat,kt->ksa", mdp.P, values[:-1])
+    return q
+
+
+def policy_value(mdp: FiniteMDP, pi: np.ndarray) -> float:
+    """J(pi) = E[sum_{t<H} gamma^t r_t] from s0 ~ rho0. This is the study's ground truth."""
+    return float(mdp.rho0 @ finite_horizon_values(mdp, pi)[-1])
+
+
+def infinite_horizon_values(mdp: FiniteMDP, pi: np.ndarray) -> np.ndarray:
+    """Discounted infinite-horizon values, solving (I - gamma P_pi) V = r_pi. Needs gamma < 1.
+
+    Not the study's target; used to check the finite-horizon code (the two differ by at most
+    gamma^H * max|r| / (1 - gamma)) and to build stationary candidate policies.
+    """
+    if mdp.gamma >= 1.0:
+        raise ValueError("infinite-horizon values need gamma < 1")
+    P_pi, r_pi = policy_matrices(mdp, pi)
+    return np.linalg.solve(np.eye(mdp.n_states) - mdp.gamma * P_pi, r_pi)
+
+
+def state_distributions(mdp: FiniteMDP, pi: np.ndarray) -> np.ndarray:
+    """``dist[t, s] = Pr(s_t = s)`` for t = 0..H-1 (shape (H, S))."""
+    P_pi, _ = policy_matrices(mdp, pi)
+    dist = np.zeros((mdp.horizon, mdp.n_states))
+    dist[0] = mdp.rho0
+    for t in range(1, mdp.horizon):
+        dist[t] = dist[t - 1] @ P_pi
+    return dist
+
+
+def occupancy(mdp: FiniteMDP, pi: np.ndarray) -> np.ndarray:
+    """Normalised discounted state-action occupancy over the horizon, shape (S, A).
+
+    d(s, a) = sum_{t<H} gamma^t Pr(s_t = s, a_t = a) / sum_{t<H} gamma^t, so d sums to 1 and
+    J(pi) = discount_mass * sum_{s,a} d(s, a) R(s, a).
+    """
+    pi = check_policy(mdp, pi)
+    dist = state_distributions(mdp, pi)
+    weights = mdp.gamma ** np.arange(mdp.horizon)
+    d_s = weights @ dist
+    return d_s[:, None] * pi / mdp.discount_mass
+
+
+def optimal_finite_horizon(mdp: FiniteMDP, maximize: bool = True) -> np.ndarray:
+    """Best (or worst) achievable ``values[k, s]`` over all policies, by backward induction.
+
+    The optimum over the H-step horizon is attained by a deterministic *non-stationary* policy,
+    so this is an upper (lower) bound on the value of every stationary policy. The study uses it
+    to define the value range J*_max - J*_min.
+    """
+    pick = np.max if maximize else np.min
+    fill = -np.inf if maximize else np.inf
+    values = np.zeros((mdp.horizon + 1, mdp.n_states))
+    for k in range(1, mdp.horizon + 1):
+        q = mdp.R + mdp.gamma * mdp.P @ values[k - 1]
+        values[k] = pick(np.where(mdp.valid, q, fill), axis=1)
+    return values
+
+
+def value_range(mdp: FiniteMDP) -> tuple[float, float]:
+    """(J*_min, J*_max): smallest and largest H-step values over all policies."""
+    lo = float(mdp.rho0 @ optimal_finite_horizon(mdp, maximize=False)[-1])
+    hi = float(mdp.rho0 @ optimal_finite_horizon(mdp, maximize=True)[-1])
+    return lo, hi
+
+
+def optimal_q_infinite(mdp: FiniteMDP, tol: float = 1e-12, max_iter: int = 100_000) -> np.ndarray:
+    """Optimal discounted infinite-horizon Q* by value iteration (needs gamma < 1).
+
+    Stops when the sup-norm change is below ``tol * (1 - gamma) / (2 * gamma)``, which bounds the
+    distance to Q* by ``tol``. Invalid actions get -inf.
+    """
+    if mdp.gamma >= 1.0:
+        raise ValueError("infinite-horizon optimisation needs gamma < 1")
+    stop = tol * (1.0 - mdp.gamma) / (2.0 * mdp.gamma)
+    v = np.zeros(mdp.n_states)
+    for _ in range(max_iter):
+        q = mdp.R + mdp.gamma * mdp.P @ v
+        v_new = np.where(mdp.valid, q, -np.inf).max(axis=1)
+        if np.max(np.abs(v_new - v)) < stop:
+            v = v_new
+            break
+        v = v_new
+    else:
+        raise RuntimeError("value iteration did not converge")
+    q = mdp.R + mdp.gamma * mdp.P @ v
+    return np.where(mdp.valid, q, -np.inf)
+
+
+def greedy_policy(mdp: FiniteMDP, q: np.ndarray, tol: float = 1e-9) -> np.ndarray:
+    """Greedy policy of ``q`` over valid actions, with ties split uniformly.
+
+    Ties are within ``tol * max(1, |max q|)``; splitting them uniformly (not by index) avoids an
+    arbitrary bias that would show up as a systematic difference between methods.
+    """
+    q = np.where(mdp.valid, np.asarray(q, dtype=np.float64), -np.inf)
+    best = q.max(axis=1, keepdims=True)
+    ties = q >= best - tol * np.maximum(1.0, np.abs(best))
+    pi = ties / ties.sum(axis=1, keepdims=True)
+    return check_policy(mdp, pi)
+
+
+def concentrability(d_target: np.ndarray, d_data: np.ndarray) -> float:
+    """Single-policy concentrability max_{d_target > 0} d_target / d_data.
+
+    Returns ``inf`` when the data distribution misses a pair the target visits. Both inputs are
+    occupancies over the same (S, A) grid.
+    """
+    d_target = np.asarray(d_target, dtype=np.float64)
+    d_data = np.asarray(d_data, dtype=np.float64)
+    if d_target.shape != d_data.shape:
+        raise ValueError("occupancies must have the same shape")
+    if np.any(d_target < 0) or np.any(d_data < 0):
+        raise ValueError("occupancies must be non-negative")
+    support = d_target > 0
+    if not support.any():
+        raise ValueError("target occupancy is identically zero")
+    if np.any(d_data[support] == 0):
+        return float("inf")
+    return float(np.max(d_target[support] / d_data[support]))
