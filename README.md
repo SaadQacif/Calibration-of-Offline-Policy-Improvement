@@ -1,0 +1,43 @@
+# Calibration of Offline Policy Improvement
+
+**When an offline RL method says "this new policy is better, with confidence 1 − δ", how often is it wrong?**
+
+Offline RL and safe-policy-improvement methods attach confidence statements to the policies they
+return. Those statements are almost never checked against the truth, because in the benchmarks
+people use the true value of a policy is only known approximately. This project checks them in
+finite MDPs where every policy value is computed **exactly**, and measures, for each family of
+methods, the rate of false improvement claims as a function of data coverage and sample size.
+
+> **Status: early, work in progress.** The study is preregistered before any method is run on
+> study data. The preregistration is currently a **draft** (`PREREGISTRATION.md`) and is not yet
+> frozen. No results exist yet, and nothing in this repository should be read as a finding.
+
+## What is here so far
+
+| Path | Contents |
+|---|---|
+| `PREREGISTRATION.md` | Questions, hypotheses, metrics, design, analysis plan and decision rules (draft) |
+| `src/offcal/` | Exact-evaluation core: finite MDPs, exact policy values, occupancies, coverage |
+| `tests/` | Unit tests; every exact quantity is checked against a closed form, brute force or simulation |
+| `docs/ROADMAP.md` | Planned increments, in order |
+
+## Reproducing
+
+```bash
+python -m pip install -e ".[dev]"
+pytest
+```
+
+## Ground rules for this repository
+
+* Exact ground truth first: every number the study reports about a policy's value is computed
+  exactly (linear algebra or backward induction), never estimated.
+* Held-out MDP families are not used to run any certification method before the preregistration
+  is frozen and dated.
+* Every method gets the same datasets and the same hyperparameter-search budget.
+* Negative and null results are reported in full.
+* No data are committed; everything is regenerated from code and recorded seeds.
+
+## Licence
+
+MIT (see `LICENSE`).

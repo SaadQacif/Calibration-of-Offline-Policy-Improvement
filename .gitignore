@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+# experiment outputs are regenerated from code and seeds, never committed
+runs/
+results/raw/
+*.npz
+.DS_Store
