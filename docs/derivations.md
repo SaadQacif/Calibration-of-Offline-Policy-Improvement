@@ -75,10 +75,14 @@ Proposition 1; take expectations over D. ∎
 preregistration therefore uses M = 1,999 at δ = 0.05 (k = 100, bound exactly 0.05).
 
 **Corollary 1 (data splitting).** Suppose D = (D₁, D₂) and the candidate is chosen on D₁ only.
-Propositions 1 and 2 hold if the posterior conditions on **all** of D. They can fail if the
-posterior conditions on D₂ alone with the original prior Π: then the law of θ given D is
-Π(· | D₁, D₂) ≠ Π(· | D₂), so Z₀ is not exchangeable with the posterior draws, and the argument
-breaks. (Equivalently, Π(· | D₁) must be used as the prior for D₂.)
+Propositions 1 and 2 hold if the posterior conditions on **all** of D (equivalently, Π(· | D₁) is
+the prior for D₂). If the posterior conditions on D₂ alone with the original prior Π, the law of
+θ given D is Π(· | D₁, D₂) ≠ Π(· | D₂), Z₀ is no longer exchangeable with the posterior draws,
+and the proof does not apply. In the direction that matters in practice, a candidate chosen to
+look good on D₁, dropping D₁ tends to make the bound conservative rather than over-confident: in
+the setting of §1.5 with n = 8 split 4/4 (8,000 replicates), Pr(Z₀ < L̂) was 0.103 with the full
+posterior and 0.026 with the D₂-only posterior, against 0.1. Using all of D is therefore both
+covered by the proof and more powerful.
 
 ### 1.4 Remarks
 
@@ -111,5 +115,5 @@ Pr(Z₀ < L̂) = 0.099, FIR = 0.017 and a certification rate of 0.26.
 ## Change log
 * 2026-12-20: Propositions 1 and 2 with proofs.
 * 2026-12-20: assumptions stated; rank lemma with ties and equality case; Corollary 1 (the
-  posterior must condition on the candidate split too); sharpness remark; choice M = 1,999;
+  the posterior should condition on the candidate split too); sharpness remark; choice M = 1,999;
   numerical check.
