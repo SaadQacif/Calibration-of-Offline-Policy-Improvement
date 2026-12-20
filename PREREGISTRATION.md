@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | **0.1 — DRAFT, not frozen** |
-| Date of this draft | 2026-12-18 |
+| Version | **0.2 — DRAFT, not frozen** |
+| Date of this draft | 2026-12-20 |
 | Author | Saad Qacif |
 | Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) the open decisions in §10 are settled and (ii) the timing pilot of §7.1 has run on development families only. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
 
@@ -149,8 +149,10 @@ action exists). Each method then bounds Δ on the certification split.
 3. Self-normalised IS bound (Kuzborskij et al., 2021).
 4. Percentile bootstrap of the weighted-IS difference (B = 2,000).
 5. Model-based bootstrap (Hanna et al., 2017).
-6. Exact Dirichlet-posterior bound: posterior Dirichlet(α₀ + counts) on each P(·|s, a), δ-quantile
-   of Δ over 2,000 posterior MDPs, each evaluated exactly. Default α₀ = 1. **[open]**
+6. Exact Dirichlet-posterior bound: posterior Dirichlet(α₀ + counts) on each P(·|s, a); M = 2,000
+   posterior MDPs, each evaluated exactly; L̂ = the k-th smallest Δ with k = ⌊δ(M + 1)⌋, which
+   makes the matched-prior guarantee hold exactly for finite M (`docs/derivations.md`,
+   Proposition 2). Default α₀ = 1. **[open]**
 7. Ensemble LCB: K = 10 tabular Q-estimates fitted on bootstrap resamples, Δ̂ mean minus
    z_{1−δ} × ensemble standard deviation. Two variants: shared bootstrap targets and independent
    targets.
@@ -211,16 +213,13 @@ failures and crashes.
 * Everything is reported for both tracks; Track B is also scored on its own guarantee
   J(π_c) ≥ J(π_b) − ζ.
 
-## 9. Theory to be written before v1.0
+## 9. Theory
 
-Statement: if test MDPs are drawn from the same prior that the posterior uses, the
-prior-averaged FIR of a (1 − δ) posterior lower bound on Δ is at most δ. Sketch: π_c is a function
-of D, so conditional on D the posterior gives Pr(Δ < L(D) | D) ≤ δ; a false improvement implies
-Δ ≤ 0 < L(D); taking expectations over D gives FIR ≤ δ. Note that the argument does not need data
-splitting: the candidate may be chosen from the same data the posterior is computed on. Under a
-fixed MDP (frequentist reading) the statement says nothing, which is exactly what H2's
-misspecification arm measures. The full proof, with measurability and tie conditions, will be
-written in `docs/derivations.md`.
+`docs/derivations.md` proves that, when test MDPs are drawn from the prior the posterior uses,
+the prior-averaged FIR of the posterior bound is at most δ (Proposition 1), and at most
+⌊δ(M + 1)⌋ / (M + 1) when the bound is the order statistic of M exact posterior draws
+(Proposition 2). Neither needs data splitting. For a fixed MDP there is no guarantee; at most a
+prior mass η of MDPs can have FIR above δ / η.
 
 ## 10. Open decisions (author's call)
 
@@ -234,3 +233,5 @@ written in `docs/derivations.md`.
 
 ## Change log
 * 0.1 (2026-12-18): first draft.
+* 0.2 (2026-12-20): §9 proved in `docs/derivations.md`; method 6 now uses the finite-sample
+  order statistic from Proposition 2. The five defaults in §10 were kept by the author.
