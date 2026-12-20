@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| Version | **0.2 — DRAFT, not frozen** |
+| Version | **0.3 — DRAFT, not frozen** |
 | Date of this draft | 2026-12-20 |
 | Author | Saad Qacif |
-| Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) the open decisions in §10 are settled and (ii) the timing pilot of §7.1 has run on development families only. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
+| Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor reproduction is recorded and (ii) the timing pilot of §7.1 has run on development families only. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
 
-Sections marked **[open]** are decisions that are still the author's call. Each carries the
-default that will be used if nothing changes.
+Choices marked "author's choice" are listed in §10; they were settled on 2026-12-18. Numbers in
+§3 are reproduced by `scripts/h1_operating_characteristics.py`.
 
 ---
 
@@ -72,15 +72,35 @@ level-δ guarantee bounds, so FIR ≤ δ is the calibration criterion.
 
 Confirmatory tests use the held-out families (§4.2) only. Development families are used to fix
 the design and are reported as exploratory. Each hypothesis has three possible outcomes:
-**supported**, **rejected** or **inconclusive**. All intervals are Wilson 95% intervals over
-independent datasets.
+**supported**, **rejected** or **inconclusive**. All intervals are Wilson 95% score intervals
+(z = 1.959964) over independent datasets. When cells are pooled, the pooled count is a sum of
+independent Bernoulli variables with possibly different means; its variance is at most that of a
+binomial with the same mean, so the Wilson interval on the pooled proportion is conservative.
 
 **H1 (primary).** Ensemble lower-confidence-bound certification at δ = 0.05 is over-confident
 under low coverage.
-*Statistic.* For each held-out family, the FIR pooled over all cells with C* ≥ 10.
-*Supported* if, in at least 2 of the 3 held-out families, the point estimate is > 0.10 **and**
-the Wilson lower bound is > 0.05. *Rejected* if the Wilson upper bound is ≤ 0.05 in all three.
-*Inconclusive* otherwise. **[open: thresholds 10 and 0.10, see §10]**
+*Statistic.* For each of the six held-out families G1 to G6, the FIR pooled over all cells with
+C* ≥ 10 (at least 2,000 datasets per family; see below). A family is classed **above** if its
+Wilson lower bound exceeds τ = 0.10, **below** if its Wilson upper bound is under τ, and
+unresolved otherwise.
+*Supported* if at least 4 of the 6 families are above. *Rejected* if at least 3 are below (so a
+majority above is impossible). *Inconclusive* otherwise. Thresholds C* ≥ 10 and τ = 0.10 were kept
+by the author on 2026-12-18.
+*Operating characteristics* (exact binomial computation, 2,000 pooled datasets per family, all
+six families at the same true FIR):
+
+| True FIR | 0.05 | 0.08 | 0.09 | 0.10 | 0.11 | 0.12 | 0.13 |
+|---|---|---|---|---|---|---|---|
+| Pr(supported) | 0.000 | 0.000 | 0.000 | 0.000 | 0.086 | 0.928 | 1.000 |
+| Pr(rejected) | 1.000 | 0.996 | 0.272 | 0.000 | 0.000 | 0.000 | 0.000 |
+
+So the rule cannot return a wrong verdict when the truth sits at the threshold, and decides
+correctly once the true FIR is about 0.02 away from it. (The rule in v0.2 rejected only if every
+family's upper bound was ≤ 0.05; its rejection probability was about 0.02 even for a method
+exactly at FIR = 0.05, so it was replaced.)
+*Minimum data.* If the C* table (roadmap step 4, computed before any method is run) shows a family
+with fewer than two cells at C* ≥ 10, the ε grid for that family is extended downwards
+(0.005, then 0.001) until it has two. C* does not depend on any method, so this cannot bias H1.
 
 **H2.** The exact Dirichlet-posterior bound is calibrated when the test MDPs are drawn from its
 own prior, and degrades gracefully under misspecification.
@@ -124,13 +144,18 @@ continuous run; nothing in H4 is final in this draft.
 * **G2 river-swim-type MDP** (6 states).
 * **G3 random sparse MDPs** as F1, but |S| = 30, |A| = 3, a different generator seed stream, and
   rewards ~ Beta(2, 5).
-* **G4 prior-matched MDPs (for H2 only).** |S| = 15, |A| = 3, every P(·|s, a) drawn from a dense
+* **G4 prior-matched MDPs.** |S| = 15, |A| = 3, every P(·|s, a) drawn from a dense
   Dirichlet(α₀ · 1) over all next states, rewards drawn once per MDP and given to every method as
-  known, so that transitions are the only unknown. A fresh MDP is drawn for every dataset.
+  known, so that transitions are the only unknown. A fresh MDP is drawn for every dataset. This
+  is the matched case of H2 and also one of the six H1 families.
+* **G5 two-room gridworld.** 8×8 grid split by a wall with a one-cell door, slip probability 0.2,
+  goal (+1) in the far room, step cost −0.01, absorbing goal.
+* **G6 large sparse MDPs.** |S| = 50, |A| = 5, each P(·|s, a) supported on 2 random next states,
+  rewards ~ U[−1, 1], its own generator seed stream.
 
 ### 4.3 Reference policy
 π_ref of each MDP is the softmax of Q* at the temperature that puts J(π_ref) halfway between
-J(uniform) and J(π*), found by bisection. **[open]**
+J(uniform) and J(π*), found by bisection. (author's choice, §10)
 
 ## 5. Methods
 
@@ -149,10 +174,12 @@ action exists). Each method then bounds Δ on the certification split.
 3. Self-normalised IS bound (Kuzborskij et al., 2021).
 4. Percentile bootstrap of the weighted-IS difference (B = 2,000).
 5. Model-based bootstrap (Hanna et al., 2017).
-6. Exact Dirichlet-posterior bound: posterior Dirichlet(α₀ + counts) on each P(·|s, a); M = 2,000
-   posterior MDPs, each evaluated exactly; L̂ = the k-th smallest Δ with k = ⌊δ(M + 1)⌋, which
-   makes the matched-prior guarantee hold exactly for finite M (`docs/derivations.md`,
-   Proposition 2). Default α₀ = 1. **[open]**
+6. Exact Dirichlet-posterior bound: posterior Dirichlet(α₀ + counts) on each P(·|s, a), with
+   counts from the **whole** dataset (both splits; `docs/derivations.md`, Corollary 1); M = 1,999
+   posterior MDPs, each evaluated exactly; L̂ = the k-th smallest Δ with k = ⌊δ(M + 1)⌋ (k = 100
+   at δ = 0.05), which makes the matched-prior guarantee exactly δ for finite M (Proposition 2).
+   α₀ = 1 (kept by the author). A posterior computed from the certification split only is an
+   ablation.
 7. Ensemble LCB: K = 10 tabular Q-estimates fitted on bootstrap resamples, Δ̂ mean minus
    z_{1−δ} × ensemble standard deviation. Two variants: shared bootstrap targets and independent
    targets.
@@ -162,7 +189,7 @@ action exists). Each method then bounds Δ on the certification split.
 9. Robust baseline-regret minimisation (Petrik, Ghavamzadeh & Chow, 2016).
 
 **Baseline value.** J(π_b) is not treated as known; every method bounds the difference Δ from
-data. **[open]**
+data. (author's choice, §10)
 
 **Data splitting.** Track A uses a 50/50 split: first half for the candidate, second half for
 the bound. Track B uses all data, as its guarantee assumes. Reuse of the same data for both is an
@@ -172,7 +199,7 @@ ablation (§6).
 
 * ε (uniform weight in π_b) ∈ {0.01, 0.05, 0.1, 0.25, 0.5, 1.0}
 * n (trajectories) ∈ {50, 200, 1,000, 5,000}
-* γ = 0.9, H = 50 for F1–F3, G2, G3; γ = 1, H = 9 for G1. **[open]**
+* γ = 0.9, H = 50 for F1–F3 and G2–G6; γ = 1, H = 9 for G1. (author's choice, §10)
 * Deterministic rewards in the primary grid.
 * R = 1,000 independent datasets per (family, ε, n) cell. The Wilson half-width at FIR = 0.05 is
   then about ±0.014.
@@ -204,6 +231,12 @@ failures and crashes.
 
 ## 8. Analysis plan
 
+**Failures.** A method that raises an error, returns a non-finite bound or exceeds 60 s on a
+dataset is counted as not certifying. Failures are reported per cell and method. Because that
+convention favours a failing method on FIR, every FIR table is repeated with failures counted as
+false certifications; a hypothesis whose verdict differs between the two is reported as
+inconclusive.
+
 * Per-cell FIR with Wilson 95% intervals; figures of FIR against C* and against n, per method.
 * H1–H4 are each a single preregistered decision; no further multiplicity correction is applied
   to them. Per-cell statements outside H1–H4 are exploratory and use Bonferroni-adjusted
@@ -213,6 +246,25 @@ failures and crashes.
 * Everything is reported for both tracks; Track B is also scored on its own guarantee
   J(π_c) ≥ J(π_b) − ζ.
 
+## 8a. Threats to validity
+
+* **Implementation errors.** Each method must reproduce a published number before it enters the
+  study (roadmap steps 7–8); the exact core is tested against rational arithmetic, brute force and
+  an independent tic-tac-toe solver; planted-bug (mutation) checks are rerun before the freeze.
+* **Candidate rule.** FIR depends on how the candidate is chosen. The primary candidate rule is
+  fixed in §5; a pessimistic candidate rule is run as a secondary, exploratory analysis.
+* **Choice of families.** Development and held-out families differ in structure and size, and the
+  held-out families are fixed here, before any method runs on them.
+* **External validity.** Tabular results need not transfer to function approximation; H4 and the
+  linear-MDP step (roadmap step 13) address this.
+* **Analytic flexibility.** Every threshold, grid value and decision rule is fixed in this document
+  before the held-out run.
+
+## 8b. Deviations
+
+Any change after the v1.0 tag is recorded in a dated "Deviations" section with its reason, and
+every result it affects is labelled as deviating from the preregistration.
+
 ## 9. Theory
 
 `docs/derivations.md` proves that, when test MDPs are drawn from the prior the posterior uses,
@@ -221,9 +273,9 @@ the prior-averaged FIR of the posterior bound is at most δ (Proposition 1), and
 (Proposition 2). Neither needs data splitting. For a fixed MDP there is no guarantee; at most a
 prior mass η of MDPs can have FIR above δ / η.
 
-## 10. Open decisions (author's call)
+## 10. Author decisions (settled 2026-12-18)
 
-| # | Decision | Default in this draft | Why it matters |
+| # | Decision | Choice | Why it matters |
 |---|---|---|---|
 | 1 | Low-coverage threshold and "over-confident" threshold in H1 | C* ≥ 10, FIR > 0.10 | Defines the primary claim |
 | 2 | J(π_b) known or estimated | Estimated (bound Δ directly) | Treating it as known hides one source of error and makes results incomparable with HCPI as deployed |
@@ -235,3 +287,7 @@ prior mass η of MDPs can have FIR above δ / η.
 * 0.1 (2026-12-18): first draft.
 * 0.2 (2026-12-20): §9 proved in `docs/derivations.md`; method 6 now uses the finite-sample
   order statistic from Proposition 2. The five defaults in §10 were kept by the author.
+* 0.3 (2026-12-20): H1 decided on six held-out families (G5, G6 added; G4 also counts) with a
+  symmetric rule around τ = 0.10 and its operating characteristics; Wilson pooling stated;
+  minimum low-coverage data per family; method 6 uses M = 1,999 and the whole-data posterior;
+  failure handling; threats to validity; deviations policy.
