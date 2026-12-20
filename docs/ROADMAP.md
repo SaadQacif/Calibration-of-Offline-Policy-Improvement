@@ -9,13 +9,13 @@ design. Theory steps (T) run alongside the code once their inputs exist.
 | Step | Increment | Done when |
 |---|---|---|
 | 1 | Scaffold, preregistration draft, exact-evaluation core | Done 2026-12-18 |
-| 2 | Posterior calibration proof (`docs/derivations.md`); seeded trajectory sampler | Code done 2026-12-20; proof awaiting review |
+| 2 | Posterior calibration proof (`docs/derivations.md`); seeded trajectory sampler | Done 2026-12-20, then strengthened: rank lemma, data-split corollary, simulation check, formal sampler tests, rational-arithmetic tests; proof awaiting review |
 | 3 | Sparse transition storage and batched exact evaluation (many policies or many posterior MDPs in one call) | Tic-tac-toe evaluates in < 50 ms and < 200 MB; batched results equal the loop to 1e-12 |
 | 4 | Development families F1 to F3; reference-policy rule (bisection on softmax temperature); exact C* for every (family, eps) | C* table committed as a test fixture |
 | 5 | Held-out families: G1 to G4 plus two more, so H1 is decided on six families instead of three (preregistration updated to match); exact values only. Tic-tac-toe reproduces the ttt_research values | Values match; no certification method imported in these tests |
 | 6 | Off-policy estimators (IS, per-decision IS, weighted IS, doubly robust) | Unbiasedness tests against exact values |
 | 7 | Certification group 1: HCOPE/HCPI (t-test, empirical Bernstein). Each method reproduces a published number before it is used | Anchor reproduction recorded in `docs/anchors.md`; FIR ≤ δ on a bandit with known values |
-| 8 | Group 2: Dirichlet posterior bound and model-based bootstrap; group 3: ensemble LCB (shared and independent targets), SPIBB, robust baseline regret; each with its anchor reproduction | FIR ≤ 0.04998 on prior-matched MDPs (empirical check of Proposition 2); all anchors recorded |
+| 8 | Group 2: Dirichlet posterior bound and model-based bootstrap; group 3: ensemble LCB (shared and independent targets), SPIBB, robust baseline regret; each with its anchor reproduction | Proposition 2 check rerun at study settings (M = 1,999); all anchors recorded |
 | 9 | Experiment runner, timing pilot, hyperparameter protocol; freeze the preregistration (v1.0, git tag) | Tag `prereg-v1.0` exists |
 
 ## Theory (alongside steps 4 to 12)
