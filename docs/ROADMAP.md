@@ -1,20 +1,40 @@
 # Roadmap
 
-One working session per step. Each session ends with tests passing and a short entry in the
-change log of the file it touches. Steps 1 to 7 happen before the preregistration is frozen;
-nothing after step 8 can change the design.
+One working session per step. Each step ends with tests passing and its "done when" check met.
+Steps 1 to 9 happen before the preregistration is frozen; nothing after step 9 can change the
+design. Theory steps (T) run alongside the code once their inputs exist.
+
+## Before the freeze
 
 | Step | Increment | Done when |
 |---|---|---|
-| 1 | Scaffold, preregistration draft v0.1, exact-evaluation core | 71 tests pass (done 2026-12-18) |
-| 2 | `docs/derivations.md`: prior-averaged calibration of posterior bounds (§9 of the preregistration), written out in full; trajectory sampler with counter-based seeds | Proof reviewed by Saad; sampler's empirical occupancy matches `exact.occupancy` (code done 2026-12-20) |
-| 3 | Development families F1 to F3 and the reference-policy rule (bisection on softmax temperature); exact C* for every grid cell | Table of C* per (family, eps) committed as a test fixture |
-| 4 | Held-out families G1 to G4, implemented and checked for exact values only. Tic-tac-toe as an MDP against the random opponent must reproduce 0.9948 from the earlier enumeration | Values match; no certification method imported in these tests |
-| 5 | Off-policy estimators (IS, per-decision IS, weighted IS, doubly robust) | Unbiasedness tests against exact values on small MDPs |
-| 6 | Certification rules, group 1: HCOPE/HCPI t-test and empirical Bernstein on paired differences | Coverage test: on a bandit with known values, FIR at most delta within Wilson CI |
-| 7 | Group 2: Dirichlet posterior bound and model-based bootstrap; group 3: ensemble LCB (shared and independent targets), SPIBB, robust baseline regret | Same coverage tests; posterior bound calibrated on prior-matched MDPs |
-| 8 | Experiment runner, timing pilot (§7.1), hyperparameter protocol (§7.2); freeze preregistration v1.0 with a git tag | Tag `prereg-v1.0` exists |
-| 9 | Development study on F1 to F3 | Figures and per-cell tables committed |
-| 10 | Held-out run, once | Every cell and method reported |
-| 11 | Continuous-phase addendum (H4), then Minari study | Addendum frozen before any run |
-| 12 | Write-up and README results section | Every figure reproducible from one command |
+| 1 | Scaffold, preregistration draft, exact-evaluation core | Done 2026-12-18 |
+| 2 | Posterior calibration proof (`docs/derivations.md`); seeded trajectory sampler | Code done 2026-12-20; proof awaiting review |
+| 3 | Sparse transition storage and batched exact evaluation (many policies or many posterior MDPs in one call) | Tic-tac-toe evaluates in < 50 ms and < 200 MB; batched results equal the loop to 1e-12 |
+| 4 | Development families F1 to F3; reference-policy rule (bisection on softmax temperature); exact C* for every (family, eps) | C* table committed as a test fixture |
+| 5 | Held-out families: G1 to G4 plus two more, so H1 is decided on six families instead of three (preregistration updated to match); exact values only. Tic-tac-toe reproduces the ttt_research values | Values match; no certification method imported in these tests |
+| 6 | Off-policy estimators (IS, per-decision IS, weighted IS, doubly robust) | Unbiasedness tests against exact values |
+| 7 | Certification group 1: HCOPE/HCPI (t-test, empirical Bernstein). Each method reproduces a published number before it is used | Anchor reproduction recorded in `docs/anchors.md`; FIR ≤ δ on a bandit with known values |
+| 8 | Group 2: Dirichlet posterior bound and model-based bootstrap; group 3: ensemble LCB (shared and independent targets), SPIBB, robust baseline regret; each with its anchor reproduction | FIR ≤ 0.04998 on prior-matched MDPs (empirical check of Proposition 2); all anchors recorded |
+| 9 | Experiment runner, timing pilot, hyperparameter protocol; freeze the preregistration (v1.0, git tag) | Tag `prereg-v1.0` exists |
+
+## Theory (alongside steps 4 to 12)
+
+| Step | Result | Done when |
+|---|---|---|
+| T1 | Selection bias: the FIR of a pointwise-valid bound applied to a candidate chosen on the same data, exactly in the tabular case, with a lower bound that grows with the number of near-optimal candidates | Proof in `docs/derivations.md`, checked against exact enumeration |
+| T2 | Ensemble LCB: how FIR scales with coverage C* and with the correlation of ensemble errors | Prediction written down before the development study, compared with it afterwards |
+| T3 | Posterior bound under a misspecified prior: a bound on FIR when the true transition concentration differs from the assumed one | Proof, compared with H2's misspecification arm |
+
+## After the freeze
+
+| Step | Increment | Done when |
+|---|---|---|
+| 10 | Development study on F1 to F3 | Per-cell tables and figures committed |
+| 11 | Held-out run, once | Every cell and method reported |
+| 12 | Constructive methods: selection-corrected certificates and simulation-calibrated δ (parametric double bootstrap); development families first, held-out once | Power and FIR compared with data splitting |
+| 13 | Linear MDPs with known features: exact values with function-approximation certifiers (FQE-style), between the tabular and continuous phases | Exact values tested; same FIR report as the tabular study |
+| 14 | Continuous-phase addendum (H4), then the Minari study | Addendum frozen before any run |
+| 15 | Reusable calibration benchmark: plug in a certifier, get FIR, power and calibration curves against exact truth | Documented API with an example certifier |
+| 16 | One-command reproduction: pinned environment, `make reproduce` from seeds to every figure, hashed result files, property-based tests for the exact core | A clean machine reproduces every figure |
+| 17 | Write-up (short paper) and README results section | Every figure reproducible from one command |
