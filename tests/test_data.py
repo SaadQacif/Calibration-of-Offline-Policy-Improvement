@@ -67,7 +67,7 @@ def test_empirical_occupancy_matches_exact_occupancy(seed):
     exact = occupancy(m, pi)
     assert emp.sum() == pytest.approx(1.0)
     assert np.all(emp[exact == 0] == 0)
-    # generous tolerance for 40k trajectories; a sampling bug shifts cells by far more
+    # coarse sanity check; the formal cell-wise tests are in test_data_statistics.py
     assert np.abs(emp - exact).max() < 0.01
 
 
@@ -78,10 +78,8 @@ def test_transition_counts_are_consistent():
     assert N.sum() == 500 * 5
     s, a, s2 = d.states[0, 2], d.actions[0, 2], d.states[0, 3]
     assert N[s, a, s2] >= 1
-    # empirical transition frequencies approach P where data are plentiful
-    many = N.sum(axis=2) > 300
-    P_hat = N[many] / N[many].sum(axis=1, keepdims=True)
-    assert np.abs(P_hat - m.P[many]).max() < 0.15
+    # every counted transition must be possible (goodness of fit is in test_data_statistics.py)
+    assert np.all(m.P[N > 0] > 0)
 
 
 def test_reward_noise_is_mean_zero():
