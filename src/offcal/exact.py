@@ -57,6 +57,10 @@ def infinite_horizon_values(mdp: FiniteMDP, pi: np.ndarray) -> np.ndarray:
 
     Not the study's target; used to check the finite-horizon code (the two differ by at most
     gamma^H * max|r| / (1 - gamma)) and to build stationary candidate policies.
+
+    Conditioning: P_pi is row-stochastic, so ||(I - gamma P_pi)^-1||_inf <= 1 / (1 - gamma) and
+    the infinity-norm condition number is at most (1 + gamma) / (1 - gamma) (about 2,000 at
+    gamma = 0.999). The solve therefore loses at most about log10 of that many digits.
     """
     if mdp.gamma >= 1.0:
         raise ValueError("infinite-horizon values need gamma < 1")

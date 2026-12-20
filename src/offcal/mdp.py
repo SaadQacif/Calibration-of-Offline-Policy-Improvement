@@ -42,7 +42,8 @@ class FiniteMDP:
     rho0: np.ndarray
     gamma: float
     horizon: int
-    valid: np.ndarray | None = None
+    # None at construction means every action is valid; after __post_init__ it is always an array.
+    valid: np.ndarray = None  # type: ignore[assignment]
     name: str = field(default="", compare=False)
 
     def __post_init__(self) -> None:

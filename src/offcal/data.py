@@ -72,15 +72,16 @@ class Trajectories:
 def _sample_rows(cdf: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     """Inverse-CDF sampling from each row of a normalised cumulative table.
 
-    ``side="right"`` with u in [0, 1) never returns an index whose probability is zero, and the
-    last column is forced to exactly 1 so rounding cannot push an index out of range.
+    The sampled index is the number of entries with cdf <= u for u in [0, 1). An index with zero
+    probability has the same cdf as the entry before it, so it can never be returned, and the
+    last column is exactly 1, so the index is always in range.
     """
-    u = rng.random(cdf.shape[0])
+    u = rng.random((cdf.shape[0],))
     return (u[:, None] >= cdf).sum(axis=1)
 
 
 def _cdf(p: np.ndarray) -> np.ndarray:
-    c = np.cumsum(p, axis=-1)
+    c: np.ndarray = np.cumsum(p, axis=-1)
     c /= c[..., -1:]
     c[..., -1] = 1.0
     return c
