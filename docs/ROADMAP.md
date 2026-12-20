@@ -7,7 +7,7 @@ nothing after step 8 can change the design.
 | Step | Increment | Done when |
 |---|---|---|
 | 1 | Scaffold, preregistration draft v0.1, exact-evaluation core | 71 tests pass (done 2026-12-18) |
-| 2 | `docs/derivations.md`: prior-averaged calibration of posterior bounds (§9 of the preregistration), written out in full; trajectory sampler with counter-based seeds | Proof reviewed by Saad; sampler's empirical occupancy matches `exact.occupancy` |
+| 2 | `docs/derivations.md`: prior-averaged calibration of posterior bounds (§9 of the preregistration), written out in full; trajectory sampler with counter-based seeds | Proof reviewed by Saad; sampler's empirical occupancy matches `exact.occupancy` (code done 2026-12-20) |
 | 3 | Development families F1 to F3 and the reference-policy rule (bisection on softmax temperature); exact C* for every grid cell | Table of C* per (family, eps) committed as a test fixture |
 | 4 | Held-out families G1 to G4, implemented and checked for exact values only. Tic-tac-toe as an MDP against the random opponent must reproduce 0.9948 from the earlier enumeration | Values match; no certification method imported in these tests |
 | 5 | Off-policy estimators (IS, per-decision IS, weighted IS, doubly robust) | Unbiasedness tests against exact values on small MDPs |
