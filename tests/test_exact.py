@@ -149,9 +149,12 @@ def all_deterministic(m: FiniteMDP):
         yield deterministic_policy(m, np.array(acts))
 
 
-def test_finite_horizon_optimum_matches_nonstationary_brute_force():
-    # H = 2: enumerate every pair (policy at t=0, policy at t=1) of deterministic rules
-    m = random_mdp(7, n_states=3, n_actions=2, horizon=2)
+@pytest.mark.parametrize("mdp_seed", [7, 8, 9])
+@pytest.mark.parametrize("invalid_frac", [0.0, 0.4])
+def test_finite_horizon_optimum_matches_nonstationary_brute_force(mdp_seed, invalid_frac):
+    # H = 2: enumerate every pair (policy at t=0, policy at t=1) of deterministic rules.
+    # Invalid actions must be excluded from both the max and the min.
+    m = random_mdp(mdp_seed, n_states=3, n_actions=3, horizon=2, invalid_frac=invalid_frac)
     pols = list(all_deterministic(m))
     best, worst = -np.inf, np.inf
     for p0, p1 in itertools.product(pols, pols):
@@ -195,6 +198,16 @@ def test_greedy_policy_splits_ties_and_skips_invalid():
     valid = np.array([[False, True, True], [True, True, True]])
     m2 = FiniteMDP(m.P, m.R, m.rho0, m.gamma, m.horizon, valid)
     np.testing.assert_allclose(greedy_policy(m2, q)[0], [0.0, 1.0, 0.0])
+
+
+def test_greedy_policy_treats_floating_point_near_ties_as_ties():
+    m = random_mdp(0, n_states=2, n_actions=3)
+    q = np.array([[0.3, 0.1 + 0.2, -1.0], [1e6, 1e6 * (1 + 1e-12), 0.0]])  # 0.1 + 0.2 != 0.3
+    pi = greedy_policy(m, q)
+    np.testing.assert_allclose(pi, [[0.5, 0.5, 0.0], [0.5, 0.5, 0.0]])
+    # a real gap well above the tolerance is not a tie
+    np.testing.assert_allclose(greedy_policy(m, np.array([[1.0, 1.001, 0], [0, 0, 1]]))[0],
+                               [0.0, 1.0, 0.0])
 
 
 # ---------------------------------------------------------------------------
