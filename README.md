@@ -17,7 +17,7 @@ methods, the rate of false improvement claims as a function of data coverage and
 | Path | Contents |
 |---|---|
 | `PREREGISTRATION.md` | Questions, hypotheses, metrics, design, analysis plan and decision rules (draft) |
-| `src/offcal/` | Exact-evaluation core (`mdp`, `exact`, sparse storage in `sparse`), seeded datasets (`data`), Dirichlet posterior bound (`posterior`) |
+| `src/offcal/` | Exact-evaluation core (`mdp`, `exact`, sparse storage in `sparse`), development MDP families (`families`), reference policies and coverage (`coverage`), seeded datasets (`data`), Dirichlet posterior bound (`posterior`) |
 | `docs/derivations.md` | Proofs: calibration of posterior bounds, including the finite-sample order-statistic rule |
 | `tests/` | Exact values checked against rational arithmetic, brute force, an independent solver and simulation; formal goodness-of-fit tests for the sampler; a simulation check of the main proposition |
 | `scripts/` | Reproduces the numbers quoted in the preregistration and in `docs/benchmarks.md` |

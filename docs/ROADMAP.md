@@ -11,7 +11,7 @@ design. Theory steps (T) run alongside the code once their inputs exist.
 | 1 | Scaffold, preregistration draft, exact-evaluation core | Done 2026-12-18 |
 | 2 | Posterior calibration proof (`docs/derivations.md`); seeded trajectory sampler | Done 2026-12-20, then strengthened: rank lemma, data-split corollary, simulation check, formal sampler tests, rational-arithmetic tests; proof awaiting review |
 | 3 | Sparse transition storage and batched exact evaluation (many policies or many posterior MDPs in one call) | Done 2026-12-22: tic-tac-toe 1.7 ms and 0.85 MB; batched equals the loop to 1e-12 (`docs/benchmarks.md`) |
-| 4 | Development families F1 to F3; reference-policy rule (bisection on softmax temperature); exact C* for every (family, eps) | C* table committed as a test fixture |
+| 4 | Development families F1 to F3; reference-policy rule (bisection on softmax temperature); exact C* for every (family, eps) | Done 2026-12-22: table in `tests/fixtures/coverage_table.json`; eps grid moved to where C* varies (preregistration v0.4) |
 | 5 | Held-out families: G1 to G4 plus two more, so H1 is decided on six families instead of three (preregistration updated to match); exact values only. Tic-tac-toe reproduces the ttt_research values | Values match; no certification method imported in these tests |
 | 6 | Off-policy estimators (IS, per-decision IS, weighted IS, doubly robust) | Unbiasedness tests against exact values |
 | 7 | Certification group 1: HCOPE/HCPI (t-test, empirical Bernstein). Each method reproduces a published number before it is used | Anchor reproduction recorded in `docs/anchors.md`; FIR ≤ δ on a bandit with known values |

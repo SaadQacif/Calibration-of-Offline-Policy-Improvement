@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | **0.3 — DRAFT, not frozen** |
-| Date of this draft | 2026-12-20 |
+| Version | **0.4 — DRAFT, not frozen** |
+| Date of this draft | 2026-12-22 |
 | Author | Saad Qacif |
 | Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor reproduction is recorded and (ii) the timing pilot of §7.1 has run on development families only. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
 
@@ -98,9 +98,16 @@ So the rule cannot return a wrong verdict when the truth sits at the threshold, 
 correctly once the true FIR is about 0.02 away from it. (The rule in v0.2 rejected only if every
 family's upper bound was ≤ 0.05; its rejection probability was about 0.02 even for a method
 exactly at FIR = 0.05, so it was replaced.)
-*Minimum data.* If the C* table (roadmap step 4, computed before any method is run) shows a family
-with fewer than two cells at C* ≥ 10, the ε grid for that family is extended downwards
-(0.005, then 0.001) until it has two. C* does not depend on any method, so this cannot bias H1.
+*Minimum data.* Each family needs at least 2,000 datasets in its low-coverage set. In every
+development family C* grows with ε, because π_ref leans towards π* and mixing in uniform actions
+dilutes that (table in §6), so low coverage sits at the near-uniform end of the grid. If a held-out
+family falls short, its ε grid gains 0.95 and 0.99; if it still falls short, it is dropped from
+H1 and, with m families left, H1 is supported at ⌈2m/3⌉ families above and rejected at ⌈m/2⌉
+below (4 and 3 when m = 6). C* does not depend on any method or on data, and the table is
+computed before any method runs (roadmap step 4), so this rule cannot bias H1.
+*Random families.* For F1, G3, G4 and G6 each cell's R = 1,000 datasets come from 50 seeded MDP
+draws, 20 datasets per draw. C* is computed for each draw, and a dataset belongs to the
+low-coverage set when its own draw has C* ≥ 10 at that ε.
 
 **H2.** The exact Dirichlet-posterior bound is calibrated when the test MDPs are drawn from its
 own prior, and degrades gracefully under misspecification.
@@ -130,11 +137,15 @@ continuous run; nothing in H4 is final in this draft.
 
 ### 4.1 Development families (used to fix the design)
 * **F1 random sparse MDPs.** |S| = 20, |A| = 4, each P(·|s, a) supported on 3 random next states
-  with Dirichlet(1) weights; rewards R(s, a) ~ U[0, 1]; fresh draw per dataset batch, seeded.
-* **F2 gridworld with traps.** 6×6 grid, slip probability 0.1, one goal (+1), three traps (−1),
-  absorbing terminals.
-* **F3 chain.** 10-state chain with a small reward at the near end and a large reward at the far
-  end (hard exploration).
+  with Dirichlet(1) weights; rewards R(s, a) ~ U[0, 1]; uniform start state; 50 seeded draws per
+  cell (`offcal.families.f1`).
+* **F2 gridworld with traps.** 6×6 grid, start top-left, goal (+1) bottom-right, traps (−1) at
+  (1, 3), (3, 1) and (4, 4); the intended move happens with probability 0.9, otherwise one of the
+  other three moves (0.1/3 each); absorbing terminals; reward paid on entering.
+* **F3 chain.** 10 states, start at the left end. "Forward" moves right with probability 0.8 and
+  otherwise stays; in the last state it stays and pays 1. "Back" returns to the start and pays
+  0.05. Going forward is optimal at γ = 0.9 (J = 3.05 against 0.25 for uniform behaviour), but a
+  behaviour policy that often goes back rarely reaches the far end (hard exploration).
 
 ### 4.2 Held-out families (implemented and unit-tested for exact values only, no method runs before v1.0)
 * **G1 tic-tac-toe.** The learner plays X against the uniform random opponent; the opponent's
@@ -155,7 +166,9 @@ continuous run; nothing in H4 is final in this draft.
 
 ### 4.3 Reference policy
 π_ref of each MDP is the softmax of Q* at the temperature that puts J(π_ref) halfway between
-J(uniform) and J(π*), found by bisection. (author's choice, §10)
+J(uniform) and J(π*), found by bisection on log(temperature) to within 10⁻¹⁰ of the value gap
+(author's choice, §10). Q* is the optimal discounted Q-function and π* its greedy policy with ties
+split uniformly (`offcal.coverage`).
 
 ## 5. Methods
 
@@ -197,7 +210,19 @@ ablation (§6).
 
 ## 6. Design grid and ablations
 
-* ε (uniform weight in π_b) ∈ {0.01, 0.05, 0.1, 0.25, 0.5, 1.0}
+* ε (uniform weight in π_b) ∈ {0, 0.25, 0.5, 0.75, 0.9, 1.0}. In v0.3 the grid was
+  {0.01, 0.05, 0.1, 0.25, 0.5, 1.0}; the exact table showed C* almost flat for ε ≤ 0.1 (four
+  nearly identical cells) and rising steeply towards uniform behaviour, so the grid was moved to
+  where coverage changes. Exact C* (`scripts/coverage_table.py`, computed 2026-12-22, before any
+  method was run):
+
+  | Family | ε = 0 | 0.25 | 0.5 | 0.75 | 0.9 | 1.0 |
+  |---|---|---|---|---|---|---|
+  | F2 | 7.2 | 10.0 | 24.3 | 73.5 | 164.6 | 302.9 |
+  | F3 | 2.0 | 11.1 | 59.4 | 353.5 | 1,133.7 | 2,609.2 |
+  | F1, median of 50 draws | 4.7 | 5.5 | 6.5 | 8.5 | 10.1 | 11.5 |
+  | F1, share of draws with C* ≥ 10 | 0.00 | 0.00 | 0.08 | 0.24 | 0.52 | 0.66 |
+
 * n (trajectories) ∈ {50, 200, 1,000, 5,000}
 * γ = 0.9, H = 50 for F1–F3 and G2–G6; γ = 1, H = 9 for G1. (author's choice, §10)
 * Deterministic rewards in the primary grid.
@@ -291,3 +316,7 @@ prior mass η of MDPs can have FIR above δ / η.
   symmetric rule around τ = 0.10 and its operating characteristics; Wilson pooling stated;
   minimum low-coverage data per family; method 6 uses M = 1,999 and the whole-data posterior;
   failure handling; threats to validity; deviations policy.
+* 0.4 (2026-12-22): exact specifications of F1 to F3 (F3 redesigned so that the far reward is
+  optimal); reference-policy details; ε grid moved to where C* varies, with the exact table;
+  minimum-data rule rewritten for the direction in which C* grows; random-family protocol
+  (50 draws per cell, per-draw C*). All of this uses only method-independent quantities.
