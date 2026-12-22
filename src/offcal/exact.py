@@ -1,4 +1,7 @@
-"""Exact policy evaluation, occupancies and optimal values for :class:`FiniteMDP`.
+"""Exact policy evaluation, occupancies and optimal values.
+
+Every function accepts a dense :class:`offcal.mdp.FiniteMDP` or a sparse
+:class:`offcal.sparse.SparseMDP` (anything implementing :class:`offcal.mdp.TabularMDP`).
 
 Nothing in this module samples. These functions are the study's ground truth, so each one is
 tested against an independent computation (closed form, brute force over deterministic
@@ -15,19 +18,28 @@ Conventions
 from __future__ import annotations
 
 import numpy as np
+import scipy.sparse as sp
+import scipy.sparse.linalg as spla
 
-from .mdp import FiniteMDP, check_policy
+from .mdp import ATOL, FiniteMDP, TabularMDP, check_policy
 
 
-def policy_matrices(mdp: FiniteMDP, pi: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """State-to-state transition matrix and expected one-step reward under ``pi``."""
+def policy_matrices(mdp: TabularMDP, pi: np.ndarray):
+    """State-to-state transition matrix and expected one-step reward under ``pi``.
+
+    The matrix is a dense array for a dense MDP and a CSR matrix for a sparse one.
+    """
     pi = check_policy(mdp, pi)
-    P_pi = np.einsum("sa,sat->st", pi, mdp.P)
     r_pi = np.einsum("sa,sa->s", pi, mdp.R)
-    return P_pi, r_pi
+    if isinstance(mdp, FiniteMDP):
+        return np.einsum("sa,sat->st", pi, mdp.P), r_pi
+    S, A = mdp.n_states, mdp.n_actions
+    Pi = sp.csr_matrix((pi.ravel(), (np.repeat(np.arange(S), A), np.arange(S * A))),
+                       shape=(S, S * A))
+    return sp.csr_matrix(Pi @ mdp.T), r_pi  # type: ignore[attr-defined]
 
 
-def finite_horizon_values(mdp: FiniteMDP, pi: np.ndarray) -> np.ndarray:
+def finite_horizon_values(mdp: TabularMDP, pi: np.ndarray) -> np.ndarray:
     """``values[k, s]`` for k = 0..H by backward induction (shape (H + 1, S))."""
     P_pi, r_pi = policy_matrices(mdp, pi)
     values = np.zeros((mdp.horizon + 1, mdp.n_states))
@@ -36,23 +48,23 @@ def finite_horizon_values(mdp: FiniteMDP, pi: np.ndarray) -> np.ndarray:
     return values
 
 
-def finite_horizon_q(mdp: FiniteMDP, pi: np.ndarray) -> np.ndarray:
+def finite_horizon_q(mdp: TabularMDP, pi: np.ndarray) -> np.ndarray:
     """``q[k, s, a]``: take ``a`` now, then follow ``pi``, for k = 1..H steps in total.
 
     Shape (H + 1, S, A); ``q[0]`` is zero.
     """
     values = finite_horizon_values(mdp, pi)
     q = np.zeros((mdp.horizon + 1, mdp.n_states, mdp.n_actions))
-    q[1:] = mdp.R[None] + mdp.gamma * np.einsum("sat,kt->ksa", mdp.P, values[:-1])
+    q[1:] = mdp.R[None] + mdp.gamma * np.moveaxis(mdp.expect(values[:-1].T), 2, 0)
     return q
 
 
-def policy_value(mdp: FiniteMDP, pi: np.ndarray) -> float:
+def policy_value(mdp: TabularMDP, pi: np.ndarray) -> float:
     """J(pi) = E[sum_{t<H} gamma^t r_t] from s0 ~ rho0. This is the study's ground truth."""
     return float(mdp.rho0 @ finite_horizon_values(mdp, pi)[-1])
 
 
-def infinite_horizon_values(mdp: FiniteMDP, pi: np.ndarray) -> np.ndarray:
+def infinite_horizon_values(mdp: TabularMDP, pi: np.ndarray) -> np.ndarray:
     """Discounted infinite-horizon values, solving (I - gamma P_pi) V = r_pi. Needs gamma < 1.
 
     Not the study's target; used to check the finite-horizon code (the two differ by at most
@@ -65,20 +77,23 @@ def infinite_horizon_values(mdp: FiniteMDP, pi: np.ndarray) -> np.ndarray:
     if mdp.gamma >= 1.0:
         raise ValueError("infinite-horizon values need gamma < 1")
     P_pi, r_pi = policy_matrices(mdp, pi)
+    if sp.issparse(P_pi):
+        system = sp.identity(mdp.n_states, format="csc") - mdp.gamma * sp.csc_matrix(P_pi)
+        return np.asarray(spla.spsolve(system, r_pi), dtype=np.float64)
     return np.linalg.solve(np.eye(mdp.n_states) - mdp.gamma * P_pi, r_pi)
 
 
-def state_distributions(mdp: FiniteMDP, pi: np.ndarray) -> np.ndarray:
+def state_distributions(mdp: TabularMDP, pi: np.ndarray) -> np.ndarray:
     """``dist[t, s] = Pr(s_t = s)`` for t = 0..H-1 (shape (H, S))."""
     P_pi, _ = policy_matrices(mdp, pi)
     dist = np.zeros((mdp.horizon, mdp.n_states))
     dist[0] = mdp.rho0
     for t in range(1, mdp.horizon):
-        dist[t] = dist[t - 1] @ P_pi
+        dist[t] = P_pi.T @ dist[t - 1]
     return dist
 
 
-def occupancy(mdp: FiniteMDP, pi: np.ndarray) -> np.ndarray:
+def occupancy(mdp: TabularMDP, pi: np.ndarray) -> np.ndarray:
     """Normalised discounted state-action occupancy over the horizon, shape (S, A).
 
     d(s, a) = sum_{t<H} gamma^t Pr(s_t = s, a_t = a) / sum_{t<H} gamma^t, so d sums to 1 and
@@ -91,7 +106,7 @@ def occupancy(mdp: FiniteMDP, pi: np.ndarray) -> np.ndarray:
     return d_s[:, None] * pi / mdp.discount_mass
 
 
-def optimal_finite_horizon(mdp: FiniteMDP, maximize: bool = True) -> np.ndarray:
+def optimal_finite_horizon(mdp: TabularMDP, maximize: bool = True) -> np.ndarray:
     """Best (or worst) achievable ``values[k, s]`` over all policies, by backward induction.
 
     The optimum over the H-step horizon is attained by a deterministic *non-stationary* policy,
@@ -102,19 +117,19 @@ def optimal_finite_horizon(mdp: FiniteMDP, maximize: bool = True) -> np.ndarray:
     fill = -np.inf if maximize else np.inf
     values = np.zeros((mdp.horizon + 1, mdp.n_states))
     for k in range(1, mdp.horizon + 1):
-        q = mdp.R + mdp.gamma * mdp.P @ values[k - 1]
+        q = mdp.R + mdp.gamma * mdp.expect(values[k - 1])
         values[k] = pick(np.where(mdp.valid, q, fill), axis=1)
     return values
 
 
-def value_range(mdp: FiniteMDP) -> tuple[float, float]:
+def value_range(mdp: TabularMDP) -> tuple[float, float]:
     """(J*_min, J*_max): smallest and largest H-step values over all policies."""
     lo = float(mdp.rho0 @ optimal_finite_horizon(mdp, maximize=False)[-1])
     hi = float(mdp.rho0 @ optimal_finite_horizon(mdp, maximize=True)[-1])
     return lo, hi
 
 
-def optimal_q_infinite(mdp: FiniteMDP, tol: float = 1e-12, max_iter: int = 100_000) -> np.ndarray:
+def optimal_q_infinite(mdp: TabularMDP, tol: float = 1e-12, max_iter: int = 100_000) -> np.ndarray:
     """Optimal discounted infinite-horizon Q* by value iteration (needs gamma < 1).
 
     Stops when the sup-norm change is below ``tol * (1 - gamma) / (2 * gamma)``, which bounds the
@@ -125,7 +140,7 @@ def optimal_q_infinite(mdp: FiniteMDP, tol: float = 1e-12, max_iter: int = 100_0
     stop = tol * (1.0 - mdp.gamma) / (2.0 * mdp.gamma)
     v = np.zeros(mdp.n_states)
     for _ in range(max_iter):
-        q = mdp.R + mdp.gamma * mdp.P @ v
+        q = mdp.R + mdp.gamma * mdp.expect(v)
         v_new = np.where(mdp.valid, q, -np.inf).max(axis=1)
         if np.max(np.abs(v_new - v)) < stop:
             v = v_new
@@ -133,11 +148,11 @@ def optimal_q_infinite(mdp: FiniteMDP, tol: float = 1e-12, max_iter: int = 100_0
         v = v_new
     else:
         raise RuntimeError("value iteration did not converge")
-    q = mdp.R + mdp.gamma * mdp.P @ v
+    q = mdp.R + mdp.gamma * mdp.expect(v)
     return np.where(mdp.valid, q, -np.inf)
 
 
-def greedy_policy(mdp: FiniteMDP, q: np.ndarray, tol: float = 1e-9) -> np.ndarray:
+def greedy_policy(mdp: TabularMDP, q: np.ndarray, tol: float = 1e-9) -> np.ndarray:
     """Greedy policy of ``q`` over valid actions, with ties split uniformly.
 
     Ties are within ``tol * max(1, |max q|)``; splitting them uniformly (not by index) avoids an
@@ -168,3 +183,32 @@ def concentrability(d_target: np.ndarray, d_data: np.ndarray) -> float:
     if np.any(d_data[support] == 0):
         return float("inf")
     return float(np.max(d_target[support] / d_data[support]))
+
+
+def check_policies(mdp: TabularMDP, pis: np.ndarray, atol: float = ATOL) -> np.ndarray:
+    """Vectorised :func:`offcal.mdp.check_policy` for a stack of policies, shape (K, S, A)."""
+    pis = np.asarray(pis, dtype=np.float64)
+    if pis.ndim != 3 or pis.shape[1:] != (mdp.n_states, mdp.n_actions):
+        raise ValueError(f"policies must have shape (K, {mdp.n_states}, {mdp.n_actions})")
+    if not np.all(np.isfinite(pis)) or np.any(pis < 0):
+        raise ValueError("policy entries must be finite and non-negative")
+    if not np.allclose(pis.sum(axis=2), 1.0, atol=atol, rtol=0):
+        raise ValueError("every policy row must sum to 1")
+    if np.any(pis[:, ~mdp.valid] > atol):
+        raise ValueError("a policy puts probability on an invalid action")
+    return pis
+
+
+def policy_values(mdp: TabularMDP, pis: np.ndarray) -> np.ndarray:
+    """J(pi_k) for a stack of K policies (shape (K, S, A)) in one backward induction.
+
+    Each step is a single transition product with K right-hand sides, so evaluating many
+    policies (for example every candidate in a bootstrap) costs far less than K separate calls.
+    Equal to calling :func:`policy_value` K times, up to floating-point rounding.
+    """
+    pis = check_policies(mdp, pis)
+    v = np.zeros((mdp.n_states, pis.shape[0]))
+    for _ in range(mdp.horizon):
+        q = mdp.R[:, :, None] + mdp.gamma * mdp.expect(v)
+        v = np.einsum("ksa,sak->sk", pis, q)
+    return mdp.rho0 @ v
