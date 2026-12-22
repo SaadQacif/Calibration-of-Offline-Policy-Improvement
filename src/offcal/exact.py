@@ -200,15 +200,24 @@ def check_policies(mdp: TabularMDP, pis: np.ndarray, atol: float = ATOL) -> np.n
 
 
 def policy_values(mdp: TabularMDP, pis: np.ndarray) -> np.ndarray:
-    """J(pi_k) for a stack of K policies (shape (K, S, A)) in one backward induction.
+    """J(pi_k) for a stack of K policies (shape (K, S, A)); equal to K calls of
+    :func:`policy_value` up to floating-point rounding.
 
-    Each step is a single transition product with K right-hand sides, so evaluating many
-    policies (for example every candidate in a bootstrap) costs far less than K separate calls.
-    Equal to calling :func:`policy_value` K times, up to floating-point rounding.
+    For dense MDPs all K policies share one backward induction, each step a single transition
+    product with K right-hand sides: 2.5 to 8 times faster than a loop for S = 20 to 100 and
+    K = 200 to 1,000 in our runs (docs/benchmarks.md). For sparse MDPs that product runs over
+    all S * A rows, while a single evaluation first collapses actions into a sparse P_pi, so a
+    loop is faster there (2.4 ms against 3.6 ms per policy on tic-tac-toe) and is used instead.
     """
     pis = check_policies(mdp, pis)
+    if not isinstance(mdp, FiniteMDP):
+        return np.array([policy_value(mdp, p) for p in pis])
+    pis_sak = np.ascontiguousarray(pis.transpose(1, 2, 0))  # (S, A, K), matches expect()'s layout
     v = np.zeros((mdp.n_states, pis.shape[0]))
+    r = mdp.R[:, :, None]
     for _ in range(mdp.horizon):
-        q = mdp.R[:, :, None] + mdp.gamma * mdp.expect(v)
-        v = np.einsum("ksa,sak->sk", pis, q)
+        q = mdp.expect(v)
+        q *= mdp.gamma
+        q += r
+        v = np.einsum("sak,sak->sk", pis_sak, q)
     return mdp.rho0 @ v
