@@ -105,3 +105,52 @@ def test_split_and_validation():
         sample_trajectories(m, random_policy(m, 0), 0, dataset_rng(0))
     with pytest.raises(ValueError):
         sample_trajectories(m, random_policy(m, 0), 5, dataset_rng(0), reward_noise=-1.0)
+
+
+def test_sparse_and_dense_samplers_draw_identical_trajectories(seed):
+    """Both samplers apply the same inverse-CDF rule to the same uniforms, so with the same seed
+    they must return exactly the same data. This checks the sparse sampler's exactness."""
+    from offcal.sparse import SparseMDP
+
+    from .test_sparse import random_sparse_mdp
+
+    sparse_mdp = random_sparse_mdp(seed, S=40, A=4, K=5, horizon=20)
+    dense_mdp = sparse_mdp.to_dense()
+    pi = random_policy(dense_mdp, seed)
+    a = sample_trajectories(sparse_mdp, pi, 3000, dataset_rng(9, seed))
+    b = sample_trajectories(dense_mdp, pi, 3000, dataset_rng(9, seed))
+    np.testing.assert_array_equal(a.states, b.states)
+    np.testing.assert_array_equal(a.actions, b.actions)
+    # and a dense random MDP converted to sparse (every row full)
+    d = random_mdp(seed, invalid_frac=0.3)
+    s = SparseMDP.from_dense(d)
+    pi = random_policy(d, seed + 1)
+    np.testing.assert_array_equal(sample_trajectories(s, pi, 2000, dataset_rng(8, seed)).states,
+                                  sample_trajectories(d, pi, 2000, dataset_rng(8, seed)).states)
+
+
+def test_sparse_sampler_is_exact_at_large_row_indices():
+    """Keys r + cdf lose precision for large r; the correction step must still return the exact
+    inverse-CDF index. Rows near the end of a 30,000-row matrix are compared with a direct
+    per-row computation."""
+    import scipy.sparse as sp
+
+    from offcal.data import _SparseRowSampler
+
+    rng = np.random.default_rng(0)
+    n_rows, S, K = 30_000, 50, 4
+    cols = np.stack([rng.choice(S, K, replace=False) for _ in range(n_rows)])
+    probs = rng.dirichlet(np.ones(K), size=n_rows)
+    T = sp.csr_matrix((probs.ravel(), (np.repeat(np.arange(n_rows), K), cols.ravel())),
+                      shape=(n_rows, S))
+    T.sort_indices()
+    sampler = _SparseRowSampler(T)
+    rows = np.arange(n_rows - 5000, n_rows).repeat(4)
+    got = sampler(rows, np.random.default_rng(1))
+    u = np.random.default_rng(1).random(rows.shape[0])
+    for i, r in enumerate(rows):
+        lo, hi = T.indptr[r], T.indptr[r + 1]
+        c = np.cumsum(T.data[lo:hi])
+        c /= c[-1]
+        c[-1] = 1.0
+        assert got[i] == T.indices[lo + int((u[i] >= c).sum())]

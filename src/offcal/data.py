@@ -11,7 +11,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .mdp import FiniteMDP, check_policy
+from .mdp import FiniteMDP, TabularMDP, check_policy
+from .sparse import SparseMDP
 
 
 def dataset_rng(root_seed: int, *keys: int) -> np.random.Generator:
@@ -87,7 +88,53 @@ def _cdf(p: np.ndarray) -> np.ndarray:
     return c
 
 
-def sample_trajectories(mdp: FiniteMDP, pi_b: np.ndarray, n: int, rng: np.random.Generator,
+class _SparseRowSampler:
+    """Exact inverse-CDF sampling from the rows of a CSR transition matrix.
+
+    For row r and u in [0, 1) it returns the first stored entry whose within-row cumulative
+    probability exceeds u, the same rule as the dense sampler. Rows are located with one
+    vectorised search on keys r + cdf; because those keys lose precision for large r, every
+    result is then corrected with exact within-row comparisons, so the rule holds exactly.
+    """
+
+    def __init__(self, T) -> None:
+        self.indptr = np.asarray(T.indptr)
+        self.indices = np.asarray(T.indices)
+        data = np.asarray(T.data, dtype=np.float64)
+        nnz_per_row = np.diff(self.indptr)
+        if np.any(nnz_per_row == 0):
+            raise ValueError("every row of T needs at least one successor")
+        # within-row cumulative sums, computed row by row on a padded array so that every row
+        # is summed in the same order as the dense sampler sums it (zeros add exactly nothing)
+        row_of = np.repeat(np.arange(len(nnz_per_row)), nnz_per_row)
+        slot = np.arange(len(data)) - self.indptr[:-1][row_of]
+        padded = np.zeros((len(nnz_per_row), int(nnz_per_row.max())))
+        padded[row_of, slot] = data
+        cum = np.cumsum(padded, axis=1)
+        local = cum[row_of, slot] / cum[row_of, -1]
+        local[self.indptr[1:] - 1] = 1.0
+        self.local = local
+        self.keys = row_of + local
+
+    def __call__(self, rows: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        u = rng.random((rows.shape[0],))
+        start, end = self.indptr[rows], self.indptr[rows + 1]
+        pos = np.searchsorted(self.keys, rows + u, side="right")
+        pos = np.clip(pos, start, end - 1)
+        while True:  # step left while the previous entry already exceeds u
+            back = (pos > start) & (self.local[np.maximum(pos - 1, 0)] > u)
+            if not back.any():
+                break
+            pos[back] -= 1
+        while True:  # step right while the current entry does not exceed u
+            fwd = self.local[pos] <= u
+            if not fwd.any():
+                break
+            pos[fwd] += 1
+        return self.indices[pos]
+
+
+def sample_trajectories(mdp: TabularMDP, pi_b: np.ndarray, n: int, rng: np.random.Generator,
                         reward_noise: float = 0.0) -> Trajectories:
     """Draw n independent H-step trajectories of ``pi_b`` in ``mdp``.
 
@@ -100,15 +147,28 @@ def sample_trajectories(mdp: FiniteMDP, pi_b: np.ndarray, n: int, rng: np.random
     if reward_noise < 0:
         raise ValueError("reward_noise must be >= 0")
     H = mdp.horizon
-    pi_cdf, p_cdf = _cdf(pi_b), _cdf(mdp.P)
+    pi_cdf = _cdf(pi_b)
+    if isinstance(mdp, FiniteMDP):
+        p_cdf = _cdf(mdp.P)
+
+        def next_state(s, a):
+            return _sample_rows(p_cdf[s, a], rng)
+    elif isinstance(mdp, SparseMDP):
+        sampler = _SparseRowSampler(mdp.T)
+
+        def next_state(s, a):
+            return sampler(s * mdp.n_actions + a, rng)
+    else:
+        raise TypeError(f"unsupported MDP type {type(mdp).__name__}")
     states = np.empty((n, H + 1), dtype=np.int64)
     actions = np.empty((n, H), dtype=np.int64)
-    states[:, 0] = _sample_rows(np.broadcast_to(_cdf(mdp.rho0), (n, mdp.n_states)), rng)
+    # same rule as _sample_rows: the index is the number of cdf entries <= u
+    states[:, 0] = np.searchsorted(_cdf(mdp.rho0), rng.random((n,)), side="right")
     for t in range(H):
         s = states[:, t]
         a = _sample_rows(pi_cdf[s], rng)
         actions[:, t] = a
-        states[:, t + 1] = _sample_rows(p_cdf[s, a], rng)
+        states[:, t + 1] = next_state(s, a)
     rewards = mdp.R[states[:, :-1], actions]
     if reward_noise > 0:
         rewards = rewards + rng.normal(scale=reward_noise, size=rewards.shape)
