@@ -16,13 +16,27 @@ import math
 
 import numpy as np
 
-from .exact import concentrability, greedy_policy, occupancy, optimal_q_infinite, policy_value
+from .exact import (
+    concentrability,
+    greedy_policy,
+    occupancy,
+    optimal_q_finite,
+    optimal_q_infinite,
+    policy_value,
+)
 from .mdp import TabularMDP, check_policy, mixture_policy, uniform_policy
 
 
+def optimal_q(mdp: TabularMDP) -> np.ndarray:
+    """Q* used to define pi_star and pi_ref: the optimal discounted Q when gamma < 1, and the
+    optimal Q with H steps to go when gamma = 1 (episodic families, see
+    :func:`offcal.exact.optimal_q_finite`)."""
+    return optimal_q_infinite(mdp) if mdp.gamma < 1.0 else optimal_q_finite(mdp)
+
+
 def optimal_policy(mdp: TabularMDP) -> np.ndarray:
-    """Greedy policy of the optimal discounted Q*, ties split uniformly."""
-    return greedy_policy(mdp, optimal_q_infinite(mdp))
+    """Greedy policy of Q* (:func:`optimal_q`), ties split uniformly."""
+    return greedy_policy(mdp, optimal_q(mdp))
 
 
 def softmax_policy(mdp: TabularMDP, q: np.ndarray, temperature: float) -> np.ndarray:
@@ -54,7 +68,7 @@ def reference_policy(mdp: TabularMDP, frac: float = 0.5, rel_tol: float = 1e-10,
     """
     if not 0.0 < frac < 1.0:
         raise ValueError("frac must lie in (0, 1)")
-    q = optimal_q_infinite(mdp)
+    q = optimal_q(mdp)
     j_star = policy_value(mdp, greedy_policy(mdp, q))
     j_unif = policy_value(mdp, uniform_policy(mdp))
     gap = j_star - j_unif

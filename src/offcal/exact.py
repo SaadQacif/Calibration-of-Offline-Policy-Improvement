@@ -129,6 +129,21 @@ def value_range(mdp: TabularMDP) -> tuple[float, float]:
     return lo, hi
 
 
+def optimal_q_finite(mdp: TabularMDP) -> np.ndarray:
+    """Optimal Q with H steps to go, by backward induction; invalid actions get -inf.
+
+    For an episodic MDP whose episodes all end within H steps (absorbing, zero-reward terminal
+    states), this equals the stationary optimal Q at every state, also when gamma = 1, where
+    value iteration's stopping rule does not apply. Tic-tac-toe (H = 9) is such a case.
+    """
+    v = np.zeros(mdp.n_states)
+    q = mdp.R.copy()
+    for _ in range(mdp.horizon):
+        q = mdp.R + mdp.gamma * mdp.expect(v)
+        v = np.where(mdp.valid, q, -np.inf).max(axis=1)
+    return np.where(mdp.valid, q, -np.inf)
+
+
 def optimal_q_infinite(mdp: TabularMDP, tol: float = 1e-12, max_iter: int = 100_000) -> np.ndarray:
     """Optimal discounted infinite-horizon Q* by value iteration (needs gamma < 1).
 
