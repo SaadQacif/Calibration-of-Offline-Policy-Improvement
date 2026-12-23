@@ -93,3 +93,84 @@ def g5() -> FiniteMDP:
 def g6(seed: int) -> FiniteMDP:
     """G6: |S| = 50, |A| = 5, two successors per pair, rewards U[-1, 1]."""
     return random_sparse(seed, 50, 5, 2, "uniform11", G6_STREAM, name=f"G6[{seed}]")
+
+
+PIPE_JUNCTIONS, PIPE_MAX = 3, 4
+PIPE_PUMP = (0, 1, 2)
+PIPE_BURST, PIPE_FLOW, PIPE_DEMAND = 0.3, 0.7, 0.6
+PIPE_SERVED, PIPE_BURST_REWARD, PIPE_PUMP_COST = 1.0, -5.0, 0.1
+
+
+def pipe_state_index(pressures: tuple[int, ...], served: int) -> int:
+    """Index of a non-burst state; the burst state is the last index."""
+    i = 0
+    for p in pressures:
+        i = i * (PIPE_MAX + 1) + p
+    return 2 * i + served
+
+
+def _pipe_step(pressures: tuple[int, ...], u: int) -> dict:
+    """Exact next-state distribution of one step from non-burst pressures (preregistration §4.2):
+    returns {(pressures, served) or "burst": probability}."""
+    p = list(pressures)
+    p[0] = min(p[0] + u, PIPE_MAX)
+    out: dict = {}
+    full = sum(1 for x in p if x == PIPE_MAX)
+    no_burst = (1.0 - PIPE_BURST) ** full
+    if no_burst < 1.0:
+        out["burst"] = 1.0 - no_burst
+    pipes = [j for j in range(PIPE_JUNCTIONS - 1) if p[j] > p[j + 1]]
+    for mask in range(2 ** len(pipes)):
+        prob = no_burst
+        q = list(p)
+        for bit, j in enumerate(pipes):
+            if mask >> bit & 1:
+                prob *= PIPE_FLOW
+                q[j] -= 1
+                q[j + 1] += 1
+            else:
+                prob *= 1.0 - PIPE_FLOW
+        outcomes = [(q, 0, 1.0)]
+        if q[-1] >= 1:
+            served = list(q)
+            served[-1] -= 1
+            outcomes = [(q, 0, 1.0 - PIPE_DEMAND), (served, 1, PIPE_DEMAND)]
+        for r, flag, w in outcomes:
+            key = (tuple(r), flag)
+            out[key] = out.get(key, 0.0) + prob * w
+    return out
+
+
+def g7() -> FiniteMDP:
+    """G7: pressure-driven pipe network, as specified in preregistration §4.2.
+
+    Three junctions in series between a pump and a consumer, pressures 0..4, a flag for whether
+    the consumer was served on the last step, and an absorbing burst state (251 states). The
+    action is the pump setting u in {0, 1, 2}. A served step pays +1 and bursting pays -5 (entry
+    rewards, so data carry realised rewards); pumping costs 0.1 u. The burst state is absorbing
+    with zero reward. Start: zero pressure, not served.
+    """
+    levels = range(PIPE_MAX + 1)
+    S = (PIPE_MAX + 1) ** PIPE_JUNCTIONS * 2 + 1
+    burst = S - 1
+    A = len(PIPE_PUMP)
+    P = np.zeros((S, A, S))
+    R = np.zeros((S, A))
+    entry = np.zeros(S)
+    entry[burst] = PIPE_BURST_REWARD
+    grid = [(a, b, c) for a in levels for b in levels for c in levels]
+    for pressures in grid:  # entry rewards first: R below takes their expectation
+        entry[pipe_state_index(pressures, 1)] = PIPE_SERVED
+    for pressures in grid:
+        for a, u in enumerate(PIPE_PUMP):
+            dist = _pipe_step(pressures, u)
+            for served in (0, 1):
+                s = pipe_state_index(pressures, served)
+                for key, prob in dist.items():
+                    s2 = burst if key == "burst" else pipe_state_index(*key)
+                    P[s, a, s2] += prob
+                R[s, a] = -PIPE_PUMP_COST * u + P[s, a] @ entry
+    P[burst, :, burst] = 1.0
+    rho0 = np.zeros(S)
+    rho0[pipe_state_index((0, 0, 0), 0)] = 1.0
+    return FiniteMDP(P, R, rho0, GAMMA, HORIZON, name="G7 pipe network", entry_reward=entry)
