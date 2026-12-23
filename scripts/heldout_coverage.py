@@ -1,4 +1,4 @@
-"""Exact coverage C* for the held-out families and the H1 minimum-data check (roadmap step 5).
+"""Exact coverage C* for held-out families G1 to G7 and the H1 minimum-data check (step 5).
 
 Writes tests/fixtures/heldout_coverage.json and prints a Markdown summary. Only C* is computed:
 it depends on the MDP and the behaviour policy, never on data or on a certification method, so
@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from offcal.coverage import cell_coverage, optimal_policy, reference_policy
-from offcal.heldout import g2, g3, g4, g5, g6
+from offcal.heldout import g2, g3, g4, g5, g6, g7
 from offcal.tictactoe import tictactoe_mdp
 
 EPS_GRID = (0.0, 0.25, 0.5, 0.75, 0.9, 1.0)
@@ -50,6 +50,7 @@ def main():
         "G4": ([g4(i) for i in range(R)], 1),
         "G5": ([g5()], R),
         "G6": ([g6(i) for i in range(DRAWS)], R // DRAWS),
+        "G7": ([g7()], R),
     }
     table = {"eps_grid": list(EPS_GRID), "extension": list(EXTENSION), "low": LOW,
              "minimum": MINIMUM, "families": {}}

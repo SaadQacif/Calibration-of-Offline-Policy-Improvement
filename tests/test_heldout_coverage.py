@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from offcal.coverage import cell_coverage, optimal_policy, reference_policy
-from offcal.heldout import g2, g3, g4, g5, g6
+from offcal.heldout import g2, g3, g4, g5, g6, g7
 from offcal.tictactoe import tictactoe_mdp
 
 TABLE = json.loads((Path(__file__).parent / "fixtures" / "heldout_coverage.json").read_text())
@@ -21,7 +21,8 @@ def row(mdp):
     return [cell_coverage(mdp, pi_ref, e, pi_star) for e in EPS]
 
 
-@pytest.mark.parametrize("name, make", [("G1", tictactoe_mdp), ("G2", g2), ("G5", g5)])
+@pytest.mark.parametrize("name, make", [("G1", tictactoe_mdp), ("G2", g2), ("G5", g5),
+                                        ("G7", g7)])
 def test_deterministic_families(name, make):
     np.testing.assert_allclose(row(make()), TABLE["families"][name]["cstar"][0], rtol=1e-8)
 
@@ -45,6 +46,7 @@ def test_low_coverage_counts_follow_the_preregistered_rule():
         assert f["in_h1"] == (count >= 2000)
         assert f["draws"] * f["datasets_per_draw"] == 1000
     assert [n for n, f in TABLE["families"].items() if not f["in_h1"]] == ["G4"]
+    assert sum(f["in_h1"] for f in TABLE["families"].values()) == 6
 
 
 def test_no_certification_code_in_held_out_modules():
