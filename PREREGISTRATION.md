@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | **0.4 — DRAFT, not frozen** |
-| Date of this draft | 2026-12-22 |
+| Version | **0.5 — DRAFT, not frozen** |
+| Date of this draft | 2026-12-23 |
 | Author | Saad Qacif |
 | Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor reproduction is recorded and (ii) the timing pilot of §7.1 has run on development families only. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
 
@@ -79,15 +79,15 @@ binomial with the same mean, so the Wilson interval on the pooled proportion is 
 
 **H1 (primary).** Ensemble lower-confidence-bound certification at δ = 0.05 is over-confident
 under low coverage.
-*Statistic.* For each of the six held-out families G1 to G6, the FIR pooled over all cells with
-C* ≥ 10 (at least 2,000 datasets per family; see below). A family is classed **above** if its
+*Statistic.* For each held-out family G1 to G7 that meets the minimum-data rule below, the FIR
+pooled over all cells with C* ≥ 10 (at least 2,000 datasets per family). A family is classed **above** if its
 Wilson lower bound exceeds τ = 0.10, **below** if its Wilson upper bound is under τ, and
 unresolved otherwise.
-*Supported* if at least 4 of the 6 families are above. *Rejected* if at least 3 are below (so a
-majority above is impossible). *Inconclusive* otherwise. Thresholds C* ≥ 10 and τ = 0.10 were kept
+With m families taking part, H1 is *supported* if at least ⌈2m/3⌉ are above and *rejected* if
+at least ⌈m/2⌉ are below (4 and 3 when m = 6; the two cannot both hold). *Inconclusive* otherwise. Thresholds C* ≥ 10 and τ = 0.10 were kept
 by the author on 2026-12-18.
-*Operating characteristics* (exact binomial computation, 2,000 pooled datasets per family, all
-six families at the same true FIR):
+*Operating characteristics* (exact binomial computation, 2,000 pooled datasets per family, m = 6
+families at the same true FIR):
 
 | True FIR | 0.05 | 0.08 | 0.09 | 0.10 | 0.11 | 0.12 | 0.13 |
 |---|---|---|---|---|---|---|---|
@@ -102,12 +102,12 @@ exactly at FIR = 0.05, so it was replaced.)
 development family C* grows with ε, because π_ref leans towards π* and mixing in uniform actions
 dilutes that (table in §6), so low coverage sits at the near-uniform end of the grid. If a held-out
 family falls short, its ε grid gains 0.95 and 0.99; if it still falls short, it is dropped from
-H1 and, with m families left, H1 is supported at ⌈2m/3⌉ families above and rejected at ⌈m/2⌉
-below (4 and 3 when m = 6). C* does not depend on any method or on data, and the table is
+H1 and the thresholds above apply to the m families left. C* does not depend on any method or on data, and the table is
 computed before any method runs (roadmap step 4), so this rule cannot bias H1.
-*Random families.* For F1, G3, G4 and G6 each cell's R = 1,000 datasets come from 50 seeded MDP
-draws, 20 datasets per draw. C* is computed for each draw, and a dataset belongs to the
-low-coverage set when its own draw has C* ≥ 10 at that ε.
+*Random families.* For F1, G3 and G6 each cell's R = 1,000 datasets come from 50 seeded MDP
+draws, 20 datasets per draw. For G4 every dataset has its own draw, as H2's prior average needs
+(draw i serves dataset i of every cell). C* is computed for each draw, and a dataset belongs to
+the low-coverage set when its own draw has C* ≥ 10 at that ε.
 
 **H2.** The exact Dirichlet-posterior bound is calibrated when the test MDPs are drawn from its
 own prior, and degrades gracefully under misspecification.
@@ -149,26 +149,47 @@ continuous run; nothing in H4 is final in this draft.
 
 ### 4.2 Held-out families (implemented and unit-tested for exact values only, no method runs before v1.0)
 * **G1 tic-tac-toe.** The learner plays X against the uniform random opponent; the opponent's
-  move is folded into the transition. Exact values are checked against the author's earlier
-  enumeration (best reply to the random opponent from the empty board = 0.9948 in that repo's
-  reference table), reimplemented here under MIT.
-* **G2 river-swim-type MDP** (6 states).
+  move is folded into the transition (3,381 states, 958 of them finished games). Reward is X's
+  utility (+1, 0, −1) on reaching a finished board; data record the realised outcome. Exact
+  values are checked against an independent game-tree computation in exact fractions (187/630
+  for uniform play, 191/192 for the best reply) and against the author's earlier enumeration
+  (0.9948 for the best reply), reimplemented here from the rules under MIT (`offcal.tictactoe`).
+* **G2 river-swim-type MDP** (after Strehl and Littman, 2008), 6 states, start at the left end.
+  "Left" moves one state left (state 0 stays) and pays 0.005 in state 0. "Right" from state 0
+  moves right with probability 0.4, else stays; from an interior state moves right 0.35, stays
+  0.6, is pushed left 0.05; in the last state stays 0.6, is pushed left 0.4, and pays 1.
 * **G3 random sparse MDPs** as F1, but |S| = 30, |A| = 3, a different generator seed stream, and
   rewards ~ Beta(2, 5).
 * **G4 prior-matched MDPs.** |S| = 15, |A| = 3, every P(·|s, a) drawn from a dense
-  Dirichlet(α₀ · 1) over all next states, rewards drawn once per MDP and given to every method as
-  known, so that transitions are the only unknown. A fresh MDP is drawn for every dataset. This
-  is the matched case of H2 and also one of the six H1 families.
-* **G5 two-room gridworld.** 8×8 grid split by a wall with a one-cell door, slip probability 0.2,
-  goal (+1) in the far room, step cost −0.01, absorbing goal.
+  Dirichlet(α₀ · 1) over all next states, rewards ~ U[0, 1] drawn once per MDP and given to every
+  method as known, so that transitions are the only unknown; uniform start state. A fresh MDP is
+  drawn for every dataset. This is the matched case of H2; it counts for H1 only if it meets the
+  minimum-data rule.
+* **G5 two-room gridworld.** 8×8 grid; a wall fills column 4 except a one-cell door at row 4;
+  start (0, 0), goal (+1) at (7, 7) in the far room, absorbing; the intended move happens with
+  probability 0.8, otherwise one of the other three (0.2/3 each); moving into the border or the
+  wall leaves the agent in place; step cost −0.01.
 * **G6 large sparse MDPs.** |S| = 50, |A| = 5, each P(·|s, a) supported on 2 random next states,
   rewards ~ U[−1, 1], its own generator seed stream.
+* **G7 pressure-driven pipe network** (added in v0.5, specified here before any computation on
+  it). Three junctions in series between a pump and a consumer, each with pressure
+  p_j ∈ {0, …, 4}; a flag recording whether the consumer was served on the last step; and one
+  absorbing burst state: 5³ · 2 + 1 = 251 states. The action is the pump setting u ∈ {0, 1, 2}.
+  One step, in this order: (1) the pump adds u units at junction 1, capped at 4; (2) each
+  junction at pressure 4 bursts independently with probability 0.3, and any burst moves to the
+  burst state; (3) each pipe j → j + 1 with p_j > p_{j+1} carries one unit with probability 0.7,
+  independently and all at once; (4) the consumer draws one unit from junction 3 with
+  probability 0.6 if p_3 ≥ 1, and the flag records whether it did. Rewards: +1 for a served step,
+  −5 on bursting, −0.1 · u for pumping; data record the realised reward. Start at zero pressure,
+  not served. The pipe is a trade-off between delivery and the risk of a burst, which uniform
+  behaviour rarely gets right.
 
 ### 4.3 Reference policy
 π_ref of each MDP is the softmax of Q* at the temperature that puts J(π_ref) halfway between
 J(uniform) and J(π*), found by bisection on log(temperature) to within 10⁻¹⁰ of the value gap
 (author's choice, §10). Q* is the optimal discounted Q-function and π* its greedy policy with ties
-split uniformly (`offcal.coverage`).
+split uniformly (`offcal.coverage`). For G1, where γ = 1, Q* is the optimal Q-function with H
+steps to go; every game ends within 9 moves, so it is the optimal Q-function of the game.
 
 ## 5. Methods
 
@@ -224,7 +245,7 @@ ablation (§6).
   | F1, share of draws with C* ≥ 10 | 0.00 | 0.00 | 0.08 | 0.24 | 0.52 | 0.66 |
 
 * n (trajectories) ∈ {50, 200, 1,000, 5,000}
-* γ = 0.9, H = 50 for F1–F3 and G2–G6; γ = 1, H = 9 for G1. (author's choice, §10)
+* γ = 0.9, H = 50 for F1–F3 and G2–G7; γ = 1, H = 9 for G1. (author's choice, §10)
 * Deterministic rewards in the primary grid.
 * R = 1,000 independent datasets per (family, ε, n) cell. The Wilson half-width at FIR = 0.05 is
   then about ±0.014.
@@ -320,3 +341,11 @@ prior mass η of MDPs can have FIR above δ / η.
   optimal); reference-policy details; ε grid moved to where C* varies, with the exact table;
   minimum-data rule rewritten for the direction in which C* grows; random-family protocol
   (50 draws per cell, per-draw C*). All of this uses only method-independent quantities.
+* 0.5 (2026-12-23): exact specifications of G1 to G6; G4 uses one draw per dataset in every
+  analysis (v0.4 listed it with the 50-draw families, contradicting §4.2); π* for γ = 1 defined
+  by the H-step Q-function; H1 thresholds stated for m families. Exact held-out coverage showed
+  that G4 can never reach C* ≥ 10 (largest value 5.9 over 1,000 draws: dense transitions and a
+  uniform start spread every policy's occupancy), so it leaves H1 under the minimum-data rule
+  and serves H2 only. G7 was added so that H1 is again decided on six families; it was fully
+  specified in this version before any value or coverage was computed on it. No certification
+  method has run on any held-out family.
