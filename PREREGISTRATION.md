@@ -184,6 +184,21 @@ continuous run; nothing in H4 is final in this draft.
   not served. The pipe is a trade-off between delivery and the risk of a burst, which uniform
   behaviour rarely gets right.
 
+*Held-out coverage and minimum data* (`scripts/heldout_coverage.py`, exact C*, computed
+2026-12-23; G7 after its specification above was committed; no certification method run):
+
+| Family | ε = 0 | 0.25 | 0.5 | 0.75 | 0.9 | 1.0 | Low-coverage datasets |
+|---|---|---|---|---|---|---|---|
+| G1 | 15.2 | 17.7 | 21.1 | 25.8 | 29.6 | 32.8 | 24,000 |
+| G2 | 2.0 | 5.3 | 17.2 | 65.5 | 157.4 | 292.3 | 16,000 |
+| G3, median of 50 draws | 4.0 | 4.6 | 5.7 | 7.5 | 8.9 | 10.0 | 3,600 |
+| G4, median of 1,000 draws | 2.7 | 2.9 | 3.1 | 3.4 | 3.7 | 4.0 | 0, also with ε = 0.95, 0.99 (leaves H1) |
+| G5 | 10.6 | 16.7 | 34.5 | 125.0 | 496.8 | 1,589.3 | 24,000 |
+| G6, median of 50 draws | 7.2 | 9.2 | 13.0 | 18.7 | 23.4 | 27.7 | 17,920 |
+| G7 | 30.7 | 49.9 | 84.9 | 152.8 | 225.1 | 311.0 | 24,000 |
+
+H1 is therefore decided on m = 6 families (G1, G2, G3, G5, G6, G7) with the thresholds 4 and 3.
+
 ### 4.3 Reference policy
 π_ref of each MDP is the softmax of Q* at the temperature that puts J(π_ref) halfway between
 J(uniform) and J(π*), found by bisection on log(temperature) to within 10⁻¹⁰ of the value gap
