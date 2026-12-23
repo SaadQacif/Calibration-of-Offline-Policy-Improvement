@@ -98,6 +98,23 @@ def validate_common(S: int, A: int, R, rho0, gamma, horizon, valid):
     return _readonly(R), _readonly(rho0), gamma, int(horizon), _readonly(valid)
 
 
+def validate_entry_reward(entry_reward, S: int):
+    """Check an optional per-state entry reward u (shape (S,)).
+
+    R(s, a) is always the expected one-step reward and is what every exact routine uses. When u
+    is given, the reward actually observed on a transition (s, a, s') is
+    R(s, a) - sum_{s''} P(s'' | s, a) u(s'') + u(s'), which has expectation R(s, a). Families
+    whose reward depends on where the agent lands (a goal or trap cell, the end of a game) use it
+    so that logged data carry realised rewards rather than their expectation.
+    """
+    if entry_reward is None:
+        return None
+    u = np.asarray(entry_reward, dtype=np.float64)
+    if u.shape != (S,) or not np.all(np.isfinite(u)):
+        raise ValueError(f"entry_reward must be a finite array of shape {(S,)}")
+    return _readonly(u)
+
+
 def discount_mass(gamma: float, horizon: int) -> float:
     """sum_{t<H} gamma^t, the normaliser of the discounted occupancy."""
     if gamma == 1.0:
@@ -121,6 +138,8 @@ class FiniteMDP:
     # None at construction means every action is valid; after __post_init__ it is always an array.
     valid: np.ndarray = None  # type: ignore[assignment]
     name: str = field(default="", compare=False)
+    # optional reward u(s') paid on entering s'; see validate_entry_reward
+    entry_reward: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         P = np.asarray(self.P, dtype=np.float64)
@@ -141,6 +160,7 @@ class FiniteMDP:
         object.__setattr__(self, "gamma", gamma)
         object.__setattr__(self, "horizon", horizon)
         object.__setattr__(self, "valid", valid)
+        object.__setattr__(self, "entry_reward", validate_entry_reward(self.entry_reward, S))
 
     @property
     def n_states(self) -> int:

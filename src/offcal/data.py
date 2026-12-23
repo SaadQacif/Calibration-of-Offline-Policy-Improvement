@@ -138,8 +138,9 @@ def sample_trajectories(mdp: TabularMDP, pi_b: np.ndarray, n: int, rng: np.rando
                         reward_noise: float = 0.0) -> Trajectories:
     """Draw n independent H-step trajectories of ``pi_b`` in ``mdp``.
 
-    Rewards are R(s, a) plus optional Gaussian noise with standard deviation ``reward_noise``
-    (the reward-noise ablation, preregistration §6).
+    Rewards are R(s, a), or the realised reward when the MDP has an entry reward (see
+    :func:`offcal.mdp.validate_entry_reward`), plus optional Gaussian noise with standard deviation
+    ``reward_noise`` (the reward-noise ablation, preregistration §6).
     """
     pi_b = check_policy(mdp, pi_b)
     if n < 1:
@@ -170,6 +171,9 @@ def sample_trajectories(mdp: TabularMDP, pi_b: np.ndarray, n: int, rng: np.rando
         actions[:, t] = a
         states[:, t + 1] = next_state(s, a)
     rewards = mdp.R[states[:, :-1], actions]
+    u = getattr(mdp, "entry_reward", None)
+    if u is not None:  # realised reward: R - E[u(s')] + u(s'), see validate_entry_reward
+        rewards = rewards - mdp.expect(u)[states[:, :-1], actions] + u[states[:, 1:]]
     if reward_noise > 0:
         rewards = rewards + rng.normal(scale=reward_noise, size=rewards.shape)
     propensities = pi_b[states[:, :-1], actions]

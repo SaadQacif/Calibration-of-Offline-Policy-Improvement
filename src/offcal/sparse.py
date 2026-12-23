@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import scipy.sparse as sp
 
-from .mdp import ATOL, FiniteMDP, discount_mass, validate_common
+from .mdp import ATOL, FiniteMDP, discount_mass, validate_common, validate_entry_reward
 
 
 def _readonly_csr(T: sp.csr_matrix) -> sp.csr_matrix:
@@ -33,6 +33,7 @@ class SparseMDP:
     horizon: int
     valid: np.ndarray = None  # type: ignore[assignment]
     name: str = field(default="", compare=False)
+    entry_reward: np.ndarray | None = None  # see offcal.mdp.validate_entry_reward
 
     def __post_init__(self) -> None:
         if not sp.issparse(self.T):
@@ -59,6 +60,7 @@ class SparseMDP:
         object.__setattr__(self, "gamma", gamma)
         object.__setattr__(self, "horizon", horizon)
         object.__setattr__(self, "valid", valid)
+        object.__setattr__(self, "entry_reward", validate_entry_reward(self.entry_reward, S))
 
     @property
     def n_states(self) -> int:
@@ -94,12 +96,14 @@ class SparseMDP:
 
     def to_dense(self) -> FiniteMDP:
         P = self.T.toarray().reshape(self.n_states, self.n_actions, self.n_states)
-        return FiniteMDP(P, self.R, self.rho0, self.gamma, self.horizon, self.valid, self.name)
+        return FiniteMDP(P, self.R, self.rho0, self.gamma, self.horizon, self.valid, self.name,
+                         self.entry_reward)
 
     @classmethod
     def from_dense(cls, mdp: FiniteMDP) -> SparseMDP:
         T = sp.csr_matrix(mdp.P.reshape(mdp.n_states * mdp.n_actions, mdp.n_states))
-        return cls(T, mdp.R, mdp.rho0, mdp.gamma, mdp.horizon, mdp.valid, mdp.name)
+        return cls(T, mdp.R, mdp.rho0, mdp.gamma, mdp.horizon, mdp.valid, mdp.name,
+                   mdp.entry_reward)
 
     @classmethod
     def from_successors(cls, successors: np.ndarray, probs: np.ndarray, R, rho0, gamma,

@@ -121,6 +121,7 @@ def test_sparse_and_dense_samplers_draw_identical_trajectories(seed):
     b = sample_trajectories(dense_mdp, pi, 3000, dataset_rng(9, seed))
     np.testing.assert_array_equal(a.states, b.states)
     np.testing.assert_array_equal(a.actions, b.actions)
+    np.testing.assert_array_equal(a.rewards, b.rewards)
     # and a dense random MDP converted to sparse (every row full)
     d = random_mdp(seed, invalid_frac=0.3)
     s = SparseMDP.from_dense(d)
@@ -154,3 +155,34 @@ def test_sparse_sampler_is_exact_at_large_row_indices():
         c /= c[-1]
         c[-1] = 1.0
         assert got[i] == T.indices[lo + int((u[i] >= c).sum())]
+
+
+def test_entry_rewards_are_realised_and_unbiased():
+    """With an entry reward the logged reward depends on the landing state, but its mean given
+    (s, a) is still R(s, a). Checked on the F2 gridworld, where slips can land on a trap."""
+    from offcal.families import f2
+    from offcal.mdp import uniform_policy
+
+    m = f2()
+    d = sample_trajectories(m, uniform_policy(m), 60_000, dataset_rng(3))
+    s, a, s2, r = (d.states[:, :-1].ravel(), d.actions.ravel(), d.states[:, 1:].ravel(),
+                   d.rewards.ravel())
+    # realised values are exactly the entry reward of the landing cell (no step cost in F2)
+    np.testing.assert_allclose(r, m.entry_reward[s2] * (s2 != s), atol=1e-12)
+    # unbiased: mean realised reward of a well-visited pair next to the goal is R(s, a)
+    above_goal, down = 4 * 6 + 5, 1
+    mask = (s == above_goal) & (a == down)
+    assert mask.sum() > 200
+    se = r[mask].std(ddof=1) / np.sqrt(mask.sum())
+    assert abs(r[mask].mean() - m.R[above_goal, down]) < 5 * se
+    # the mean return still matches the exact value
+    g = d.returns()
+    assert abs(g.mean() - policy_value(m, uniform_policy(m))) < 5 * g.std(ddof=1) / np.sqrt(d.n)
+
+
+def test_entry_reward_validation():
+    from offcal.mdp import FiniteMDP
+
+    with pytest.raises(ValueError, match="entry_reward"):
+        FiniteMDP(np.ones((2, 1, 2)) / 2, np.zeros((2, 1)), np.array([1.0, 0.0]), 0.9, 2,
+                  entry_reward=np.zeros(3))

@@ -69,7 +69,8 @@ def gridworld(size: int, goal: tuple[int, int], traps: tuple[tuple[int, int], ..
     """Grid with four moves. The intended move happens with probability 1 - slip; otherwise one
     of the other three moves happens, each with probability slip / 3. Moving into the border or a
     wall cell leaves the agent in place. Goal and trap cells are absorbing terminals; entering one
-    pays its reward. Every non-terminal step also pays ``step_reward``.
+    pays its reward (an entry reward, so data record the realised reward, not its expectation).
+    Every non-terminal step also pays ``step_reward``.
 
     States are cells in row-major order (wall cells included as unreachable absorbing states, so
     indices stay simple).
@@ -103,7 +104,10 @@ def gridworld(size: int, goal: tuple[int, int], traps: tuple[tuple[int, int], ..
                     R[s, a] += p * (terminal.get(s2, 0.0) + step_reward)
     rho0 = np.zeros(n)
     rho0[idx(*start)] = 1.0
-    return FiniteMDP(P, R, rho0, gamma, horizon, name=name)
+    entry = np.zeros(n)
+    for s, value in terminal.items():
+        entry[s] = value
+    return FiniteMDP(P, R, rho0, gamma, horizon, name=name, entry_reward=entry)
 
 
 def f2() -> FiniteMDP:
