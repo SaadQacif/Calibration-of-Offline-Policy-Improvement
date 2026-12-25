@@ -1,6 +1,15 @@
 # Roadmap
 
 One working session per step. Each step ends with tests passing and its "done when" check met.
+
+**End product: a benchmark article.** Its main result is the preregistered calibration study
+(H1 to H3). Its reusable part is the benchmark itself: the MDP families with exact values, one
+interface that every certification method plugs into, and the report of false-improvement rate,
+power and calibration curves against exact truth (step 15). The write-up (step 17) is aimed at a
+datasets-and-benchmarks venue. Framing the work this way changes nothing in the preregistered
+design; it changes how the code is organised: the certifier interface is defined in step 7, and
+every method in steps 7 and 8 is written against it, so step 15 documents an interface that the
+study itself used.
 Steps 1 to 9 happen before the preregistration is frozen; nothing after step 9 can change the
 design. Theory steps (T) run alongside the code once their inputs exist.
 
@@ -14,7 +23,7 @@ design. Theory steps (T) run alongside the code once their inputs exist.
 | 4 | Development families F1 to F3; reference-policy rule (bisection on softmax temperature); exact C* for every (family, eps) | Done 2026-12-22: table in `tests/fixtures/coverage_table.json`; eps grid moved to where C* varies (preregistration v0.4) |
 | 5 | Held-out families: G1 to G4 plus two more, so H1 is decided on six families instead of three (preregistration updated to match); exact values only. Tic-tac-toe reproduces the ttt_research values | Done 2026-12-23: G1 to G7 built and tested (tic-tac-toe matches exact fractions and ttt_research); held-out coverage in `tests/fixtures/heldout_coverage.json`; G4 cannot reach low coverage and serves H2 only, G7 (pipe network, specified in preregistration v0.5 first) takes its place in H1; no held-out file imports certification code |
 | 6 | Off-policy estimators (IS, per-decision IS, weighted IS, doubly robust) | Unbiasedness tests against exact values |
-| 7 | Certification group 1: HCOPE/HCPI (t-test, empirical Bernstein). Each method reproduces a published number before it is used | Anchor reproduction recorded in `docs/anchors.md`; FIR ≤ δ on a bandit with known values |
+| 7 | Certifier interface (data and candidate in, lower bound on Δ out); certification group 1: HCOPE/HCPI (t-test, empirical Bernstein). Each method reproduces a published number before it is used | Anchor reproduction recorded in `docs/anchors.md`; FIR ≤ δ on a bandit with known values |
 | 8 | Group 2: Dirichlet posterior bound and model-based bootstrap; group 3: ensemble LCB (shared and independent targets), SPIBB, robust baseline regret; each with its anchor reproduction | Proposition 2 check rerun at study settings (M = 1,999); all anchors recorded |
 | 9 | Experiment runner, timing pilot, hyperparameter protocol; freeze the preregistration (v1.0, git tag) | Tag `prereg-v1.0` exists |
 
@@ -35,6 +44,6 @@ design. Theory steps (T) run alongside the code once their inputs exist.
 | 12 | Constructive methods: selection-corrected certificates and simulation-calibrated δ (parametric double bootstrap); development families first, held-out once | Power and FIR compared with data splitting |
 | 13 | Linear MDPs with known features: exact values with function-approximation certifiers (FQE-style), between the tabular and continuous phases | Exact values tested; same FIR report as the tabular study |
 | 14 | Continuous-phase addendum (H4), then the Minari study | Addendum frozen before any run |
-| 15 | Reusable calibration benchmark: plug in a certifier, get FIR, power and calibration curves against exact truth | Documented API with an example certifier |
+| 15 | Reusable calibration benchmark: plug in a certifier, get FIR, power and calibration curves against exact truth; versioned family specifications (a change to any family changes the suite version); a datasheet for the suite | Documented API with an example certifier; the suite version is recorded in every result file |
 | 16 | One-command reproduction: pinned environment, `make reproduce` from seeds to every figure, hashed result files, property-based tests for the exact core | A clean machine reproduces every figure |
 | 17 | Write-up (short paper) and README results section | Every figure reproducible from one command |
