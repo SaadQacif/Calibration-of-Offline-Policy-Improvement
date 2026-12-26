@@ -3,12 +3,10 @@
 Each class implements :class:`offcal.benchmark.Certifier`: it gets the known part of the problem,
 the certification split, the whole dataset, the candidate and a vector of nominal levels, and
 returns one lower bound on Delta = J(pi_c) - J(pi_b) per level. Method 3 (the self-normalised IS
-bound) and Track B (SPIBB, robust baseline regret) are not implemented yet.
-
-Not yet done for any method here: the anchor reproduction of a published number that the
-preregistration requires before a method enters the study (roadmap steps 7 and 8). Until then
-these implementations may be used on development families only, and results are labelled
-pre-anchor.
+bound of Kuzborskij et al., 2021) is withdrawn: its guarantee assumes a one-step problem with 0/1
+rewards, and its authors leave MDPs open (preregistration v0.7). Track B (SPIBB, robust baseline
+regret) is not implemented yet. The checks each method has passed against its published source
+are listed in docs/anchors.md.
 
 Quantile-type bounds (methods 4, 5, 6) all use the same order statistic: the k-th smallest of B
 values with k = floor(delta (B + 1)), which is exact for method 6 (Proposition 2) and the usual
@@ -77,7 +75,7 @@ def maurer_pontil_lower(z: np.ndarray, delta: float, m: int | None = None) -> fl
     return float(z.mean() - np.sqrt(2.0 * z.var(ddof=1) * log / m) - 7.0 * log / (3.0 * (m - 1)))
 
 
-CLIP_GRID = 2.0 ** np.arange(-2, 31)
+CLIP_GRID = 2.0 ** np.arange(0, 31)  # c >= 1, as Thomas et al. (2015) require
 
 
 @dataclass(frozen=True)
@@ -86,9 +84,12 @@ class HCOPEBernstein:
 
     Returns are shifted to G' = G - G_lo >= 0, so that min(w, c) G' <= w G' and the clipped
     difference X = min(w, c) G' - G' has mean at most Delta for every c > 0; X lies in
-    [-b, max(c - 1, 0) b] with b the return width. Following Thomas et al. (2015), c is chosen on
-    the first 1/20 of the certification split (the value that maximises the bound predicted for
-    the remaining sample size) and the bound is computed on the other 19/20.
+    [-b, (c - 1) b] with b the return width. Following Thomas et al. (2015), c >= 1 is chosen on
+    the first 1/20 of the certification split as the value that maximises their predicted bound
+    (their Eq. 7: the empirical-Bernstein bound with the selection part's mean and variance and the
+    remaining sample size), and the bound is computed on the other 19/20. With a single c, their
+    Theorem 1 is the empirical-Bernstein bound applied to the clipped values scaled by c, which is
+    what is computed here (tests/test_anchors.py checks the identity).
     """
 
     name: str = "hcope_eb"
@@ -153,7 +154,8 @@ def trajectory_counts(traj: Trajectories, S: int, A: int) -> np.ndarray:
 
 def kernels_from_counts(counts: np.ndarray, S: int, A: int) -> np.ndarray:
     """Maximum-likelihood kernels for a batch of count tensors (shape (B, S, A, S)); unseen pairs
-    get a self-loop, as in :func:`offcal.benchmark.empirical_mdp`."""
+    get a self-loop, as in :func:`offcal.benchmark.empirical_mdp` (the rule that Hanna, Stone and
+    Niekum, 2017, use for their tabular models)."""
     counts = counts.reshape(-1, S, A, S)
     tot = counts.sum(axis=3, keepdims=True)
     P = np.divide(counts, tot, out=np.zeros_like(counts), where=tot > 0)
