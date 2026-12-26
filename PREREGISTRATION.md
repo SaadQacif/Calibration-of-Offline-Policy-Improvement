@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Version | **0.6 — DRAFT, not frozen** |
+| Version | **0.7 — DRAFT, not frozen** |
 | Date of this draft | 2026-12-26 |
 | Author | Saad Qacif |
-| Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor reproduction is recorded and (ii) the timing pilot of §7.1 has run on development families only. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
+| Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor checks are recorded (`docs/anchors.md`) and (ii) the timing pilot of §7.1 has run on development families only. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
 
 Choices marked "author's choice" are listed in §10; they were settled on 2026-12-18. Numbers in
 §3 are reproduced by `scripts/h1_operating_characteristics.py`.
@@ -88,7 +88,8 @@ independent Bernoulli variables with possibly different means; its variance is a
 binomial with the same mean, so the Wilson interval on the pooled proportion is conservative.
 
 **H1 (primary).** Ensemble lower-confidence-bound certification at δ = 0.05 is over-confident
-under low coverage.
+under low coverage. *Open before the freeze:* which of the two ensemble variants of §5 (shared or
+independent targets) decides H1; both are reported either way.
 *Statistic.* For each held-out family G1 to G7 that meets the minimum-data rule below, the BMR
 pooled over all cells with C* ≥ 10 (at least 2,000 datasets per family). A family is classed **above** if its
 Wilson lower bound exceeds τ = 0.10, **below** if its Wilson upper bound is under τ, and
@@ -238,7 +239,9 @@ certification split.
    wᵢGᵢ − Gᵢ (importance-weighted candidate return minus observed behaviour return).
 2. HCOPE / HCPI, empirical-Bernstein (Maurer–Pontil) variant on the same differences, with the
    clipping level chosen on a fixed 1/20 of the certification split, following Thomas et al. (2015).
-3. Self-normalised IS bound (Kuzborskij et al., 2021).
+3. *Withdrawn in v0.7.* Self-normalised IS bound (Kuzborskij et al., 2021): its guarantee
+   assumes a one-step problem with one-hot 0/1 rewards, and its authors leave MDPs open
+   (`docs/anchors.md`). The self-normalised estimator is still represented by method 4.
 4. Percentile bootstrap of the weighted-IS difference (B = 2,000).
 5. Model-based bootstrap (Hanna et al., 2017).
 6. Exact Dirichlet-posterior bound: posterior Dirichlet(α₀ + counts) on each P(·|s, a), with
@@ -331,8 +334,11 @@ inconclusive.
 
 ## 8a. Threats to validity
 
-* **Implementation errors.** Each method must reproduce a published number before it enters the
-  study (roadmap steps 7–8); the exact core is tested against rational arithmetic, brute force and
+* **Implementation errors.** Each method passes three anchor checks before it enters the study
+  (`docs/anchors.md`): its bound equals the published formula written out independently, it
+  agrees with an independent reference implementation where one exists, and its error rate on a
+  problem with a known answer matches its guarantee. A published number is also reproduced
+  wherever the source specifies its experiment fully; the exact core is tested against rational arithmetic, brute force and
   an independent tic-tac-toe solver; planted-bug (mutation) checks are rerun before the freeze.
 * **Candidate rule.** BMR and FIR depend on how the candidate is chosen. The primary candidate rule is
   fixed in §5; a pessimistic candidate rule is run as a secondary, exploratory analysis.
@@ -398,3 +404,9 @@ above δ / η.
   expected-reward table, which leaked information about P in families with entry rewards; the
   candidate's value for untried pairs uses the smallest possible one-step reward. Neither change
   affects F1 or F3.
+* 0.7 (2026-12-26): method 3 withdrawn (its guarantee does not cover H-step MDPs). The rule that
+  each method reproduce a published number is replaced by three anchor checks, because none of
+  the published experiments for methods 1, 2, 4 and 5 is specified fully enough to rerun (sources
+  and checks in `docs/anchors.md`). Method 2's clipping level is restricted to c ≥ 1, as in its
+  source; on the 4,800 pilot datasets it still certifies none and misses none. The ensemble
+  variant that decides H1 is recorded as open.
