@@ -1,0 +1,254 @@
+"""Track A certification methods (preregistration §5, methods 1, 2, 4, 5, 6 and 7).
+
+Each class implements :class:`offcal.benchmark.Certifier`: it gets the known part of the problem,
+the certification split, the whole dataset, the candidate and a vector of nominal levels, and
+returns one lower bound on Delta = J(pi_c) - J(pi_b) per level. Method 3 (the self-normalised IS
+bound) and Track B (SPIBB, robust baseline regret) are not implemented yet.
+
+Not yet done for any method here: the anchor reproduction of a published number that the
+preregistration requires before a method enters the study (roadmap steps 7 and 8). Until then
+these implementations may be used on development families only, and results are labelled
+pre-anchor.
+
+Quantile-type bounds (methods 4, 5, 6) all use the same order statistic: the k-th smallest of B
+values with k = floor(delta (B + 1)), which is exact for method 6 (Proposition 2) and the usual
+finite-sample percentile for the two bootstraps.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+from scipy import stats
+
+from .benchmark import Problem
+from .data import Trajectories, transition_counts
+from .ope import cumulative_weights
+from .posterior import order_statistic_index, sample_posterior_kernels
+
+
+def order_statistic_bounds(samples: np.ndarray, deltas: np.ndarray) -> np.ndarray:
+    """k-th smallest of ``samples`` with k = floor(delta (B + 1)) for each delta; -inf if k = 0."""
+    x = np.sort(np.asarray(samples, dtype=np.float64).ravel())
+    out = np.full(len(deltas), -np.inf)
+    for i, d in enumerate(deltas):
+        k = order_statistic_index(float(d), x.size)
+        if k > 0:
+            out[i] = x[k - 1]
+    return out
+
+
+def _paired_terms(cert: Trajectories, pi_c: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Trajectory weights w_i of pi_c and returns G_i on the certification split."""
+    return cumulative_weights(cert, pi_c)[:, -1], cert.returns()
+
+
+# ---- methods 1 and 2: concentration bounds on importance-weighted differences ----
+
+
+@dataclass(frozen=True)
+class HCOPEStudentT:
+    """Method 1: one-sided Student-t bound on X_i = w_i G_i - G_i (Thomas et al., 2015)."""
+
+    name: str = "hcope_t"
+
+    def lower_bounds(self, problem: Problem, cert: Trajectories, data: Trajectories,
+                     pi_c: np.ndarray, deltas: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        w, g = _paired_terms(cert, pi_c)
+        x = w * g - g
+        m = x.size
+        if m < 2:
+            return np.full(len(deltas), -np.inf)
+        se = x.std(ddof=1) / np.sqrt(m)
+        return x.mean() - stats.t.ppf(1.0 - np.asarray(deltas), m - 1) * se
+
+
+def maurer_pontil_lower(z: np.ndarray, delta: float, m: int | None = None) -> float:
+    """Empirical-Bernstein lower bound on E[Z] for Z in [0, 1] (Maurer and Pontil, 2009,
+    Theorem 4): mean - sqrt(2 V ln(2/delta) / m) - 7 ln(2/delta) / (3 (m - 1)), V the unbiased
+    sample variance. ``m`` overrides the sample size, as in the predicted bound used to choose
+    the clipping level."""
+    n = z.size
+    m = n if m is None else m
+    if n < 2 or m < 2:
+        return -np.inf
+    log = np.log(2.0 / delta)
+    return float(z.mean() - np.sqrt(2.0 * z.var(ddof=1) * log / m) - 7.0 * log / (3.0 * (m - 1)))
+
+
+CLIP_GRID = 2.0 ** np.arange(-2, 31)
+
+
+@dataclass(frozen=True)
+class HCOPEBernstein:
+    """Method 2: empirical-Bernstein bound on clipped importance-weighted differences.
+
+    Returns are shifted to G' = G - G_lo >= 0, so that min(w, c) G' <= w G' and the clipped
+    difference X = min(w, c) G' - G' has mean at most Delta for every c > 0; X lies in
+    [-b, max(c - 1, 0) b] with b the return width. Following Thomas et al. (2015), c is chosen on
+    the first 1/20 of the certification split (the value that maximises the bound predicted for
+    the remaining sample size) and the bound is computed on the other 19/20.
+    """
+
+    name: str = "hcope_eb"
+    selection_fraction: float = 1.0 / 20.0
+
+    def lower_bounds(self, problem: Problem, cert: Trajectories, data: Trajectories,
+                     pi_c: np.ndarray, deltas: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        w, g = _paired_terms(cert, pi_c)
+        g = g - problem.return_lo
+        b = problem.return_width
+        k = int(np.ceil(self.selection_fraction * w.size))
+        if b <= 0 or w.size - k < 2 or k < 2:
+            return np.full(len(deltas), -np.inf)
+        def bound(c: float, part: slice, delta: float, m: int | None = None) -> float:
+            x = np.minimum(w[part], c) * g[part] - g[part]
+            width = b * max(c, 1.0)
+            return -b + width * maurer_pontil_lower((x + b) / width, delta, m)
+
+        select, rest = slice(0, k), slice(k, None)
+        out = np.empty(len(deltas))
+        for i, d in enumerate(map(float, deltas)):
+            predicted = [bound(float(c), select, d, w.size - k) for c in CLIP_GRID]
+            c_best = float(CLIP_GRID[int(np.argmax(predicted))])
+            out[i] = bound(c_best, rest, d)
+        return out
+
+
+# ---- method 4: percentile bootstrap of the weighted-IS difference ----
+
+
+@dataclass(frozen=True)
+class WISBootstrap:
+    """Method 4: lower percentile of the bootstrap distribution of WIS(pi_c) - mean(G).
+
+    A resample in which every weight is zero has no WIS estimate; it counts as -inf (no evidence
+    of improvement), which can only lower the bound.
+    """
+
+    name: str = "wis_bootstrap"
+    n_boot: int = 2000
+
+    def lower_bounds(self, problem: Problem, cert: Trajectories, data: Trajectories,
+                     pi_c: np.ndarray, deltas: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        w, g = _paired_terms(cert, pi_c)
+        idx = rng.integers(w.size, size=(self.n_boot, w.size))
+        W, G = w[idx], g[idx]
+        tot = W.sum(axis=1)
+        wis = np.where(tot > 0, (W * G).sum(axis=1) / np.where(tot > 0, tot, 1.0), -np.inf)
+        return order_statistic_bounds(wis - G.mean(axis=1), deltas)
+
+
+# ---- methods 5, 6, 7: model-based ----
+
+
+def trajectory_counts(traj: Trajectories, S: int, A: int) -> np.ndarray:
+    """Per-trajectory transition counts, shape (n, S * A * S)."""
+    flat = (traj.states[:, :-1] * A + traj.actions) * S + traj.states[:, 1:]
+    out = np.zeros((traj.n, S * A * S))
+    np.add.at(out, (np.repeat(np.arange(traj.n), traj.horizon), flat.ravel()), 1.0)
+    return out
+
+
+def kernels_from_counts(counts: np.ndarray, S: int, A: int) -> np.ndarray:
+    """Maximum-likelihood kernels for a batch of count tensors (shape (B, S, A, S)); unseen pairs
+    get a self-loop, as in :func:`offcal.benchmark.empirical_mdp`."""
+    counts = counts.reshape(-1, S, A, S)
+    tot = counts.sum(axis=3, keepdims=True)
+    P = np.divide(counts, tot, out=np.zeros_like(counts), where=tot > 0)
+    b, s, a = np.nonzero(tot[..., 0] == 0)
+    P[b, s, a, s] = 1.0
+    return P
+
+
+def batched_values(kernels: np.ndarray, problem: Problem, pis: list[np.ndarray],
+                   shared_target: bool = False) -> np.ndarray:
+    """J of each policy under each kernel, shape (len(pis), B), by H-step backward induction with
+    the known R and rho0.
+
+    With ``shared_target`` every kernel backs up the mean of the ensemble's previous-step values
+    instead of its own (the shared-target ensemble of method 7)."""
+    out = []
+    for pi in pis:
+        P_pi = np.einsum("sa,bsat->bst", pi, kernels)
+        r_pi = np.einsum("sa,sa->s", pi, problem.R)
+        v = np.zeros((kernels.shape[0], problem.n_states))
+        for _ in range(problem.horizon):
+            target = np.broadcast_to(v.mean(axis=0), v.shape) if shared_target else v
+            v = r_pi[None] + problem.gamma * np.einsum("bst,bt->bs", P_pi, target)
+        out.append(v @ problem.rho0)
+    return np.array(out)
+
+
+def _resampled_kernels(cert: Trajectories, problem: Problem, n: int,
+                       rng: np.random.Generator) -> np.ndarray:
+    S, A = problem.n_states, problem.n_actions
+    per_traj = trajectory_counts(cert, S, A)
+    weights = rng.multinomial(cert.n, np.full(cert.n, 1.0 / cert.n), size=n).astype(np.float64)
+    return kernels_from_counts(weights @ per_traj, S, A)
+
+
+@dataclass(frozen=True)
+class ModelBootstrap:
+    """Method 5: model-based bootstrap (Hanna, Stone and Niekum, 2017). Each resample of the
+    certification trajectories gives a maximum-likelihood model, in which Delta is computed
+    exactly; the bound is the lower order statistic of the B values."""
+
+    name: str = "model_bootstrap"
+    n_boot: int = 2000
+
+    def lower_bounds(self, problem: Problem, cert: Trajectories, data: Trajectories,
+                     pi_c: np.ndarray, deltas: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        K = _resampled_kernels(cert, problem, self.n_boot, rng)
+        jc, jb = batched_values(K, problem, [pi_c, problem.pi_b])
+        return order_statistic_bounds(jc - jb, deltas)
+
+
+@dataclass(frozen=True)
+class DirichletPosterior:
+    """Method 6: posterior Dirichlet(alpha0 + counts) from the whole dataset, M exact posterior
+    values of Delta, the k-th smallest with k = floor(delta (M + 1)) (Proposition 2)."""
+
+    name: str = "posterior"
+    alpha0: float = 1.0
+    n_samples: int = 1999
+
+    def lower_bounds(self, problem: Problem, cert: Trajectories, data: Trajectories,
+                     pi_c: np.ndarray, deltas: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        counts = transition_counts(data, problem.n_states, problem.n_actions)
+        K = sample_posterior_kernels(counts, self.alpha0, self.n_samples, rng)
+        jc, jb = batched_values(K, problem, [pi_c, problem.pi_b])
+        return order_statistic_bounds(jc - jb, deltas)
+
+
+@dataclass(frozen=True)
+class EnsembleLCB:
+    """Method 7: K tabular Q-estimates, each fitted by H-step fitted Q evaluation on a bootstrap
+    resample of the certification split; bound = mean(Delta_k) - z_{1-delta} sd(Delta_k).
+
+    In the tabular case fitted Q evaluation on one resample is exact evaluation in that
+    resample's maximum-likelihood model. ``shared_target`` makes every member back up the
+    ensemble's mean value instead of its own, as ensembles with a common target network do."""
+
+    shared_target: bool = False
+    n_members: int = 10
+
+    @property
+    def name(self) -> str:
+        return "ensemble_shared" if self.shared_target else "ensemble_independent"
+
+    def lower_bounds(self, problem: Problem, cert: Trajectories, data: Trajectories,
+                     pi_c: np.ndarray, deltas: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        K = _resampled_kernels(cert, problem, self.n_members, rng)
+        jc, jb = batched_values(K, problem, [pi_c, problem.pi_b], self.shared_target)
+        d = jc - jb
+        return d.mean() - stats.norm.ppf(1.0 - np.asarray(deltas)) * d.std(ddof=1)
+
+
+def track_a_methods() -> list:
+    """The Track A methods implemented so far, in preregistration order."""
+    return [HCOPEStudentT(), HCOPEBernstein(), WISBootstrap(), ModelBootstrap(),
+            DirichletPosterior(), EnsembleLCB(shared_target=True),
+            EnsembleLCB(shared_target=False)]
+
