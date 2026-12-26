@@ -70,3 +70,31 @@ def test_candidate_rejects_undiscounted_problems():
     pr = make_problem(m, uniform_policy(m))
     with pytest.raises(ValueError, match="gamma < 1"):
         candidate_policy(pr, None)
+
+
+def test_problem_reward_function_does_not_reveal_the_dynamics():
+    """Two gridworlds that differ only in their slip probability have different expected
+    rewards R (a slip can land on a trap) but give methods the same reward function."""
+    from offcal.families import gridworld
+
+    a, b = f2(), gridworld(6, (5, 5), ((1, 3), (3, 1), (4, 4)), slip=0.3)
+    assert not np.allclose(a.R, b.R)
+    pa, pb = make_problem(a, uniform_policy(a)), make_problem(b, uniform_policy(b))
+    np.testing.assert_array_equal(pa.pair_reward, pb.pair_reward)
+    np.testing.assert_array_equal(pa.entry_reward, pb.entry_reward)
+    # and with the true kernel the expected reward is recovered exactly
+    np.testing.assert_allclose(pa.expected_reward(a.P), a.R, atol=1e-12)
+
+
+def test_model_values_with_entry_rewards_match_exact_values():
+    from offcal.certifiers import batched_values
+
+    m = f2()
+    pr = make_problem(m, uniform_policy(m))
+    pi = np.random.default_rng(0).dirichlet(np.ones(4), size=m.n_states)
+    vals = batched_values(m.P[None], pr, [pi, pr.pi_b])
+    assert vals[0, 0] == pytest.approx(policy_value(m, pi), abs=1e-12)
+    assert vals[1, 0] == pytest.approx(policy_value(m, uniform_policy(m)), abs=1e-12)
+    d = sample_trajectories(m, uniform_policy(m), 3000, dataset_rng(5))
+    pi_c = candidate_policy(pr, d)
+    assert policy_value(m, pi_c) == pytest.approx(policy_value(m, optimal_policy(m)), rel=1e-2)

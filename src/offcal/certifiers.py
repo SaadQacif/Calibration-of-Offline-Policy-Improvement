@@ -165,18 +165,19 @@ def kernels_from_counts(counts: np.ndarray, S: int, A: int) -> np.ndarray:
 def batched_values(kernels: np.ndarray, problem: Problem, pis: list[np.ndarray],
                    shared_target: bool = False) -> np.ndarray:
     """J of each policy under each kernel, shape (len(pis), B), by H-step backward induction with
-    the known R and rho0.
+    the known reward function (expected reward c + K u under kernel K) and rho0.
 
     With ``shared_target`` every kernel backs up the mean of the ensemble's previous-step values
     instead of its own (the shared-target ensemble of method 7)."""
     out = []
+    R = problem.expected_reward(kernels)  # (B, S, A)
     for pi in pis:
         P_pi = np.einsum("sa,bsat->bst", pi, kernels)
-        r_pi = np.einsum("sa,sa->s", pi, problem.R)
+        r_pi = np.einsum("sa,bsa->bs", pi, R)
         v = np.zeros((kernels.shape[0], problem.n_states))
         for _ in range(problem.horizon):
             target = np.broadcast_to(v.mean(axis=0), v.shape) if shared_target else v
-            v = r_pi[None] + problem.gamma * np.einsum("bst,bt->bs", P_pi, target)
+            v = r_pi + problem.gamma * np.einsum("bst,bt->bs", P_pi, target)
         out.append(v @ problem.rho0)
     return np.array(out)
 

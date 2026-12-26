@@ -12,11 +12,14 @@ What is treated as known, and why:
 * the state and action sets, which actions are valid, gamma, H and the start distribution;
 * the behaviour policy pi_b everywhere (it is the logging policy, and HCPI-style methods assume
   it is known);
-* the expected reward R(s, a). Model-based methods use it; importance-sampling methods use the
-  logged rewards only. In the pilot families F1 and F3 the logged reward equals R(s, a), so the
-  two agree wherever data exist. Whether model-based methods should estimate R instead is open
-  and must be settled before the freeze (recorded in the pilot report);
-* the range of a single trajectory's return, which concentration bounds need.
+* the reward function, as the reward of a transition: r(s, a, s') = c(s, a) + u(s'), with c a
+  per-pair reward (a step cost, a pumping cost) and u an optional reward for entering s' (a goal,
+  a trap, the end of a game). Model-based methods use it to compute expected rewards under their
+  own kernels; importance-sampling methods use the logged rewards only. The expected reward R(s, a)
+  of the true MDP is not given: R(s, a) = c(s, a) + sum_s' P(s' | s, a) u(s') carries information
+  about P, so handing it to a method would leak the true dynamics;
+* the range of one step's reward and so of one trajectory's return, which concentration bounds
+  need (an a-priori bound, the usual assumption of these methods).
 """
 
 from __future__ import annotations
@@ -36,7 +39,8 @@ class Problem:
 
     n_states: int
     n_actions: int
-    R: np.ndarray
+    pair_reward: np.ndarray  # c(s, a), shape (S, A)
+    entry_reward: np.ndarray | None  # u(s'), shape (S,), or None
     rho0: np.ndarray
     gamma: float
     horizon: int
@@ -45,9 +49,17 @@ class Problem:
     return_lo: float  # smallest possible return of one trajectory
     return_hi: float  # largest possible return of one trajectory
 
+    reward_lo: float  # smallest possible one-step reward
+
     @property
     def return_width(self) -> float:
         return self.return_hi - self.return_lo
+
+    def expected_reward(self, kernels: np.ndarray) -> np.ndarray:
+        """c(s, a) + sum_s' K(s' | s, a) u(s') for a kernel of shape (..., S, A, S)."""
+        if self.entry_reward is None:
+            return np.broadcast_to(self.pair_reward, kernels.shape[:-1])
+        return self.pair_reward + kernels @ self.entry_reward
 
 
 def realised_reward_range(mdp: TabularMDP) -> tuple[float, float]:
@@ -76,13 +88,17 @@ def make_problem(mdp: TabularMDP, pi_b: np.ndarray) -> Problem:
     pi_b = check_policy(mdp, pi_b)
     r_lo, r_hi = realised_reward_range(mdp)
     mass = discount_mass(mdp.gamma, mdp.horizon)
-    return Problem(mdp.n_states, mdp.n_actions, np.asarray(mdp.R), np.asarray(mdp.rho0),
-                   mdp.gamma, mdp.horizon, np.asarray(mdp.valid), pi_b,
-                   r_lo * mass, r_hi * mass)
+    u = getattr(mdp, "entry_reward", None)
+    # c = R - E_P[u]: every family builds R this way, so c itself does not depend on P
+    c = np.asarray(mdp.R) if u is None else np.asarray(mdp.R) - mdp.expect(u)
+    return Problem(mdp.n_states, mdp.n_actions, c, None if u is None else np.asarray(u),
+                   np.asarray(mdp.rho0), mdp.gamma, mdp.horizon, np.asarray(mdp.valid), pi_b,
+                   r_lo * mass, r_hi * mass, r_lo)
 
 
 def empirical_mdp(problem: Problem, counts: np.ndarray) -> FiniteMDP:
-    """Maximum-likelihood MDP from transition counts, with the known R, rho0, gamma and H.
+    """Maximum-likelihood MDP from transition counts, with the known reward function, rho0,
+    gamma and H; its expected reward is c + P_hat u.
 
     A valid (s, a) pair with no observed transition has no maximum-likelihood kernel; it is
     given a self-loop. (Any fixed choice is arbitrary; the self-loop keeps the model inside the
@@ -94,16 +110,17 @@ def empirical_mdp(problem: Problem, counts: np.ndarray) -> FiniteMDP:
     unseen = totals[..., 0] == 0
     s_idx, a_idx = np.nonzero(unseen)
     P[s_idx, a_idx, s_idx] = 1.0
-    return FiniteMDP(P, problem.R, problem.rho0, problem.gamma, problem.horizon, problem.valid)
+    return FiniteMDP(P, problem.expected_reward(P), problem.rho0, problem.gamma, problem.horizon,
+                     problem.valid)
 
 
 def candidate_policy(problem: Problem, data: Trajectories, tol: float = 1e-12) -> np.ndarray:
     """The shared Track A candidate (preregistration §5).
 
     The optimal stationary policy of the maximum-likelihood MDP estimated from ``data``. A valid
-    (s, a) pair that was never tried gets the value R_min / (1 - gamma), with R_min the smallest
-    expected reward over valid pairs, so it is chosen only where no tried action exists; ties are
-    split uniformly. Needs gamma < 1.
+    (s, a) pair that was never tried gets the value r_min / (1 - gamma), with r_min the smallest
+    possible one-step reward, so it is chosen only where no tried action exists; ties are split
+    uniformly. Needs gamma < 1.
     """
     if problem.gamma >= 1.0:
         raise ValueError("the candidate rule needs gamma < 1")
@@ -111,18 +128,19 @@ def candidate_policy(problem: Problem, data: Trajectories, tol: float = 1e-12) -
     tried = counts.sum(axis=2) > 0
     totals = counts.sum(axis=2, keepdims=True)
     P = np.divide(counts, totals, out=np.zeros_like(counts), where=totals > 0)
-    floor = float(problem.R[problem.valid].min()) / (1.0 - problem.gamma)
+    floor = problem.reward_lo / (1.0 - problem.gamma)
+    R_hat = problem.expected_reward(P)
     stop = tol * (1.0 - problem.gamma) / (2.0 * problem.gamma)
     v = np.zeros(problem.n_states)
     for _ in range(1_000_000):
-        q = np.where(tried, problem.R + problem.gamma * (P @ v), floor)
+        q = np.where(tried, R_hat + problem.gamma * (P @ v), floor)
         v_new = np.where(problem.valid, q, -np.inf).max(axis=1)
         if np.max(np.abs(v_new - v)) < stop:
             break
         v = v_new
     else:  # pragma: no cover - value iteration on a contraction always converges
         raise RuntimeError("value iteration did not converge")
-    q = np.where(problem.valid, np.where(tried, problem.R + problem.gamma * (P @ v_new), floor),
+    q = np.where(problem.valid, np.where(tried, R_hat + problem.gamma * (P @ v_new), floor),
                  -np.inf)
     best = q.max(axis=1, keepdims=True)
     ties = (q >= best - 1e-9 * np.maximum(1.0, np.abs(best))) & problem.valid
