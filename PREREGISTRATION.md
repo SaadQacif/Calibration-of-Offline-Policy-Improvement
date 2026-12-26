@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | **0.5 — DRAFT, not frozen** |
-| Date of this draft | 2026-12-23 |
+| Version | **0.6 — DRAFT, not frozen** |
+| Date of this draft | 2026-12-26 |
 | Author | Saad Qacif |
 | Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor reproduction is recorded and (ii) the timing pilot of §7.1 has run on development families only. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
 
@@ -56,15 +56,25 @@ tolerance τ_num = 10⁻⁹ × (value range). Ties count as false because the cl
 **Value range.** V_range = J*_max − J*_min, the largest and smallest values of J over all
 (possibly non-stationary) policies, both computed by backward induction.
 
-**Primary metric: false-improvement rate (FIR).** FIR = Pr_D(certify ∧ Δ ≤ τ_num), over the
-randomness of the dataset, including the candidate's dependence on D. This is the quantity that a
-level-δ guarantee bounds, so FIR ≤ δ is the calibration criterion.
+**Primary metric: bound-miss rate (BMR).** BMR = Pr_D(L(D) > Δ), over the randomness of
+the dataset, including the candidate's dependence on D: how often the stated lower bound lies
+above the true improvement. A one-sided level-δ lower bound promises BMR ≤ δ in every cell,
+whether or not the candidate improves, so BMR ≤ δ is the calibration criterion. The posterior
+guarantee of §9 is a bound on exactly this quantity.
+
+**False-improvement rate (FIR)**, now secondary: FIR = Pr_D(certify ∧ Δ ≤ τ_num). It never
+exceeds BMR (up to the numerical tolerance τ_num), because a false certification has
+L > 0 ≥ Δ. FIR is informative only where the
+candidate often fails to improve; in the development pilot the shared candidate improved in every
+dataset (`docs/pilot.md`), so FIR was zero by construction, which is why it is not the primary
+metric (change log, v0.6). Pr(Δ ≤ τ_num) is reported for every cell so that FIR can be read
+against it.
 
 **Secondary metrics.**
 * *False-claim share* = Pr(Δ ≤ τ_num | certify), what a practitioner who sees a certificate
   experiences. It can exceed δ even for a calibrated method; it is reported, never tested against δ.
 * *Power* = Pr(certify | Δ ≥ 0.1 · V_range).
-* *Calibration curve*: FIR against nominal δ ∈ {0.01, 0.05, 0.10, 0.20}.
+* *Calibration curve*: BMR against nominal δ ∈ {0.01, 0.05, 0.10, 0.20}, and FIR alongside.
 * *Certification rate* = Pr(certify), unconditional.
 * *Bound tightness*: E[Δ − L(D)] over certified datasets.
 
@@ -79,7 +89,7 @@ binomial with the same mean, so the Wilson interval on the pooled proportion is 
 
 **H1 (primary).** Ensemble lower-confidence-bound certification at δ = 0.05 is over-confident
 under low coverage.
-*Statistic.* For each held-out family G1 to G7 that meets the minimum-data rule below, the FIR
+*Statistic.* For each held-out family G1 to G7 that meets the minimum-data rule below, the BMR
 pooled over all cells with C* ≥ 10 (at least 2,000 datasets per family). A family is classed **above** if its
 Wilson lower bound exceeds τ = 0.10, **below** if its Wilson upper bound is under τ, and
 unresolved otherwise.
@@ -87,17 +97,17 @@ With m families taking part, H1 is *supported* if at least ⌈2m/3⌉ are above 
 at least ⌈m/2⌉ are below (4 and 3 when m = 6; the two cannot both hold). *Inconclusive* otherwise. Thresholds C* ≥ 10 and τ = 0.10 were kept
 by the author on 2026-12-18.
 *Operating characteristics* (exact binomial computation, 2,000 pooled datasets per family, m = 6
-families at the same true FIR):
+families at the same true BMR):
 
-| True FIR | 0.05 | 0.08 | 0.09 | 0.10 | 0.11 | 0.12 | 0.13 |
+| True BMR | 0.05 | 0.08 | 0.09 | 0.10 | 0.11 | 0.12 | 0.13 |
 |---|---|---|---|---|---|---|---|
 | Pr(supported) | 0.000 | 0.000 | 0.000 | 0.000 | 0.086 | 0.928 | 1.000 |
 | Pr(rejected) | 1.000 | 0.996 | 0.272 | 0.000 | 0.000 | 0.000 | 0.000 |
 
 So the rule cannot return a wrong verdict when the truth sits at the threshold, and decides
-correctly once the true FIR is about 0.02 away from it. (The rule in v0.2 rejected only if every
+correctly once the true rate is about 0.02 away from it. (The rule in v0.2 rejected only if every
 family's upper bound was ≤ 0.05; its rejection probability was about 0.02 even for a method
-exactly at FIR = 0.05, so it was replaced.)
+exactly at a rate of 0.05, so it was replaced.)
 *Minimum data.* Each family needs at least 2,000 datasets in its low-coverage set. In every
 development family C* grows with ε, because π_ref leans towards π* and mixing in uniform actions
 dilutes that (table in §6), so low coverage sits at the near-uniform end of the grid. If a held-out
@@ -112,7 +122,7 @@ the low-coverage set when its own draw has C* ≥ 10 at that ε.
 **H2.** The exact Dirichlet-posterior bound is calibrated when the test MDPs are drawn from its
 own prior, and degrades gracefully under misspecification.
 *Matched case.* Family G4 (§4.2), whose MDPs are drawn from exactly the prior the method uses.
-*Supported* if the prior-averaged FIR has Wilson upper bound ≤ δ (matched) and ≤ 2δ under each
+*Supported* if the prior-averaged BMR has Wilson upper bound ≤ δ (matched) and ≤ 2δ under each
 preregistered misspecification (§6), and its power is at least that of the best concentration
 bound at the same (n, ε). *Rejected* if the matched-case Wilson lower bound is > δ. Otherwise
 inconclusive. (The matched-case claim is also a theorem, see §9; a rejection would indicate an
@@ -120,17 +130,17 @@ implementation error, and the analysis would stop until it is found.)
 
 **H3.** Concentration-bound methods (HCOPE / HCPI family) are calibrated but under-powered at
 realistic n.
-*Supported* if, in every held-out family, their FIR Wilson upper bound is ≤ δ and their power is
-< 0.20 at every n ≤ 1,000. *Rejected* if either the FIR Wilson lower bound is > δ in any family,
+*Supported* if, in every held-out family, their BMR Wilson upper bound is ≤ δ and their power is
+< 0.20 at every n ≤ 1,000. *Rejected* if either the BMR Wilson lower bound is > δ in any family,
 or the power is ≥ 0.20 at some n ≤ 1,000 in all families. Otherwise inconclusive.
 
-**H4 (transfer, continuous phase).** The ranking of method families by FIR in the tabular study
+**H4 (transfer, continuous phase).** The ranking of method families by BMR in the tabular study
 is preserved on continuous-control datasets (Kendall τ > 0, stratified-bootstrap 95% CI excludes
 0). The continuous phase receives its own dated addendum to this document, frozen before any
 continuous run; nothing in H4 is final in this draft.
 
-**Exploratory (no decision rule).** Whether FIR is monotone in C* within each method family
-(conjecture); whether reusing the candidate-selection data for certification inflates FIR
+**Exploratory (no decision rule).** Whether BMR is monotone in C* within each method family
+(conjecture); whether reusing the candidate-selection data for certification inflates BMR
 (selection-bias ablation).
 
 ## 4. MDP families
@@ -212,10 +222,18 @@ All methods are run at δ = 0.05 for the primary analysis and at every δ in §2
 curves. Hyperparameters are fixed on development families with the same number of trial
 configurations per method (§7.2) and never tuned on held-out families.
 
+**What every method knows** (`offcal.benchmark`): the state and action sets and valid actions,
+γ, H, ρ₀, the behaviour policy, the reward function r(s, a, s') = c(s, a) + u(s') (a per-pair
+reward plus an optional reward for entering s'), and the range of one step's reward. The true
+kernel P is never given, and neither is the expected reward R(s, a) = c(s, a) + Σ P(s'|s, a) u(s'),
+which would reveal information about P. Model-based methods compute expected rewards under their
+own kernels; importance-sampling methods use the logged rewards.
+
 **Track A — certify a common candidate.** The candidate π_c is produced by one shared rule: the
 optimal stationary policy of the maximum-likelihood MDP estimated from the candidate split, with
-unvisited (s, a) pairs given value R_min/(1 − γ) (so they are never chosen when any visited
-action exists). Each method then bounds Δ on the certification split.
+unvisited (s, a) pairs given value r_min/(1 − γ), r_min the smallest possible one-step reward (so
+they are never chosen when any visited action exists). Each method then bounds Δ on the
+certification split.
 1. HCOPE / HCPI, Student-t variant on per-trajectory paired differences
    wᵢGᵢ − Gᵢ (importance-weighted candidate return minus observed behaviour return).
 2. HCOPE / HCPI, empirical-Bernstein (Maurer–Pontil) variant on the same differences, with the
@@ -262,7 +280,7 @@ ablation (§6).
 * n (trajectories) ∈ {50, 200, 1,000, 5,000}
 * γ = 0.9, H = 50 for F1–F3 and G2–G7; γ = 1, H = 9 for G1. (author's choice, §10)
 * Deterministic rewards in the primary grid.
-* R = 1,000 independent datasets per (family, ε, n) cell. The Wilson half-width at FIR = 0.05 is
+* R = 1,000 independent datasets per (family, ε, n) cell. The Wilson half-width at a rate of 0.05 is
   then about ±0.014.
 
 Ablations (development families, then repeated once on held-out after v1.0): data reuse vs
@@ -275,11 +293,14 @@ assumes 1); γ ∈ {0.8, 0.95}; Gaussian reward noise with standard deviation 0.
 ### 7.1 Timing pilot
 One small run (F1 and F3, methods 1, 6 and 7, R = 200, all ε, n ∈ {50, 1,000}) to measure run time
 and check the pipeline. Its rates are logged but cannot change any hypothesis or threshold.
+Run on 2026-12-26 with every method then implemented (`docs/pilot.md`): 4,800 datasets in about
+8 minutes on 4 cores. It found the design problem recorded under v0.6 in the change log; no
+threshold or hypothesis direction was changed on the basis of any method's rates.
 
 ### 7.2 Hyperparameter protocol
 Each method gets the same budget of 8 configurations, evaluated on F1–F3 only. The chosen
-configuration is the one with the highest power among configurations whose development FIR
-Wilson upper bound is ≤ δ; if none qualifies, the one with the lowest FIR. This rule is fixed
+configuration is the one with the highest power among configurations whose development BMR
+Wilson upper bound is ≤ δ; if none qualifies, the one with the lowest BMR. This rule is fixed
 here so it cannot be chosen after seeing held-out results.
 
 ### 7.3 Randomness
@@ -294,15 +315,16 @@ failures and crashes.
 
 **Failures.** A method that raises an error, returns a non-finite bound or exceeds 60 s on a
 dataset is counted as not certifying. Failures are reported per cell and method. Because that
-convention favours a failing method on FIR, every FIR table is repeated with failures counted as
-false certifications; a hypothesis whose verdict differs between the two is reported as
+convention favours a failing method on FIR and BMR, every such table is repeated with failures
+counted as false certifications and as misses; a hypothesis whose verdict differs between the two is reported as
 inconclusive.
 
-* Per-cell FIR with Wilson 95% intervals; figures of FIR against C* and against n, per method.
+* Per-cell BMR and FIR with Wilson 95% intervals, with Pr(Δ ≤ τ_num); figures of BMR against C*
+  and against n, per method.
 * H1–H4 are each a single preregistered decision; no further multiplicity correction is applied
   to them. Per-cell statements outside H1–H4 are exploratory and use Bonferroni-adjusted
   intervals within each figure.
-* Calibration curves with the δ = FIR diagonal.
+* Calibration curves with the BMR = δ diagonal.
 * Power and bound tightness per cell.
 * Everything is reported for both tracks; Track B is also scored on its own guarantee
   J(π_c) ≥ J(π_b) − ζ.
@@ -312,7 +334,7 @@ inconclusive.
 * **Implementation errors.** Each method must reproduce a published number before it enters the
   study (roadmap steps 7–8); the exact core is tested against rational arithmetic, brute force and
   an independent tic-tac-toe solver; planted-bug (mutation) checks are rerun before the freeze.
-* **Candidate rule.** FIR depends on how the candidate is chosen. The primary candidate rule is
+* **Candidate rule.** BMR and FIR depend on how the candidate is chosen. The primary candidate rule is
   fixed in §5; a pessimistic candidate rule is run as a secondary, exploratory analysis.
 * **Choice of families.** Development and held-out families differ in structure and size, and the
   held-out families are fixed here, before any method runs on them.
@@ -329,16 +351,17 @@ every result it affects is labelled as deviating from the preregistration.
 ## 9. Theory
 
 `docs/derivations.md` proves that, when test MDPs are drawn from the prior the posterior uses,
-the prior-averaged FIR of the posterior bound is at most δ (Proposition 1), and at most
-⌊δ(M + 1)⌋ / (M + 1) when the bound is the order statistic of M exact posterior draws
-(Proposition 2). Neither needs data splitting. For a fixed MDP there is no guarantee; at most a
-prior mass η of MDPs can have FIR above δ / η.
+the prior-averaged probability that the posterior bound lies above the true Δ (its BMR) is at most
+δ (Proposition 1), and at most ⌊δ(M + 1)⌋ / (M + 1) when the bound is the order statistic of M
+exact posterior draws (Proposition 2); FIR is bounded by the same quantity. Neither needs data
+splitting. For a fixed MDP there is no guarantee; at most a prior mass η of MDPs can have BMR
+above δ / η.
 
 ## 10. Author decisions (settled 2026-12-18)
 
 | # | Decision | Choice | Why it matters |
 |---|---|---|---|
-| 1 | Low-coverage threshold and "over-confident" threshold in H1 | C* ≥ 10, FIR > 0.10 | Defines the primary claim |
+| 1 | Low-coverage threshold and "over-confident" threshold in H1 | C* ≥ 10, rate > 0.10 (BMR since v0.6, FIR before) | Defines the primary claim |
 | 2 | J(π_b) known or estimated | Estimated (bound Δ directly) | Treating it as known hides one source of error and makes results incomparable with HCPI as deployed |
 | 3 | Reference policy π_ref | Softmax of Q*, halfway in value | Sets what "behaviour" looks like and drives C* |
 | 4 | Horizon and discount | γ = 0.9, H = 50 (γ = 1, H = 9 for tic-tac-toe) | Longer horizons make importance weights explode, which favours model-based methods |
@@ -364,3 +387,14 @@ prior mass η of MDPs can have FIR above δ / η.
   and serves H2 only. G7 was added so that H1 is again decided on six families; it was fully
   specified in this version before any value or coverage was computed on it. No certification
   method has run on any held-out family.
+* 0.6 (2026-12-26): primary metric changed from FIR to the bound-miss rate BMR = Pr(L > Δ), in
+  H1 to H4, the hyperparameter protocol and the analysis plan; FIR stays as a secondary metric,
+  thresholds unchanged. Reason: in the development pilot (§7.1) the shared candidate improved on
+  the behaviour policy in all 4,800 datasets (smallest improvement 8% of the value range), so FIR
+  was zero for every method by construction and H1 could not have been supported whatever the
+  methods did. That fact depends only on the candidate rule and the families. The pilot's
+  method-level miss rates on F1 and F3 were seen before this change; the held-out families have
+  still not been used by any method. Also: methods now receive the reward function, not the
+  expected-reward table, which leaked information about P in families with entry rewards; the
+  candidate's value for untried pairs uses the smallest possible one-step reward. Neither change
+  affects F1 or F3.

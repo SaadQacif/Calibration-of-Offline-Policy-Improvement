@@ -149,7 +149,15 @@ methods certify in all of them (the improvement is large and real). Mean time pe
 16 ms for HCOPE, WIS bootstrap and the ensembles, 140 ms for the posterior (M = 1,999 exact
 evaluations), 197 ms for the model bootstrap (B = 2,000).
 
-## Decisions needed before the freeze
+## Decisions taken after the pilot (preregistration v0.6)
+
+1. The bound-miss rate is the primary metric; FIR stays as a secondary metric, with
+   Pr(Δ ≤ 0) reported beside it in every cell.
+2. Methods receive the reward function r(s, a, s') = c(s, a) + u(s'), not the expected-reward
+   table R(s, a), which in families with entry rewards carries information about the true
+   kernel. F1 and F3 have no entry rewards, so the numbers in this report are unchanged.
+
+## Decisions that were open when this report was written
 
 1. **Primary metric.** Either make the bound-miss rate the primary metric of H1 (FIR stays as a
    secondary metric), or change the design so that the candidate fails to improve often enough
