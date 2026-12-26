@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | **0.7 — DRAFT, not frozen** |
+| Version | **0.8 — DRAFT, not frozen** |
 | Date of this draft | 2026-12-26 |
 | Author | Saad Qacif |
 | Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor checks are recorded (`docs/anchors.md`) and (ii) the timing pilot of §7.1 has run on development families only. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
@@ -88,8 +88,13 @@ independent Bernoulli variables with possibly different means; its variance is a
 binomial with the same mean, so the Wilson interval on the pooled proportion is conservative.
 
 **H1 (primary).** Ensemble lower-confidence-bound certification at δ = 0.05 is over-confident
-under low coverage. *Open before the freeze:* which of the two ensemble variants of §5 (shared or
-independent targets) decides H1; both are reported either way.
+under low coverage. *Method:* the ensemble with **independent targets** (method 7, §5) decides
+H1. The shared-target variant is reported with the same statistic and rule as a secondary
+analysis that cannot change the verdict. Reasons: independent bootstrap members are the standard
+construction of an ensemble confidence bound, while shared targets are a known shortcut that
+removes most of the spread by design; and in the development pilot the independent variant had
+the lower miss rate (0.12 against 0.43 pooled), so choosing it makes H1 harder, not easier, to
+support. Fixing one variant also avoids testing two and keeping the better result.
 *Statistic.* For each held-out family G1 to G7 that meets the minimum-data rule below, the BMR
 pooled over all cells with C* ≥ 10 (at least 2,000 datasets per family). A family is classed **above** if its
 Wilson lower bound exceeds τ = 0.10, **below** if its Wilson upper bound is under τ, and
@@ -410,3 +415,6 @@ above δ / η.
   and checks in `docs/anchors.md`). Method 2's clipping level is restricted to c ≥ 1, as in its
   source; on the 4,800 pilot datasets it still certifies none and misses none. The ensemble
   variant that decides H1 is recorded as open.
+* 0.8 (2026-12-26): the independent-target ensemble decides H1; the shared-target variant is a
+  secondary analysis. The choice was made after the development pilot had been seen, in the
+  direction that makes H1 harder to support (reasons in §3).
