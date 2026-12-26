@@ -118,10 +118,12 @@ def wilson(k: int, n: int, z: float = Z) -> tuple[float, float]:
 def summarise(rows: list[dict], delta: float = 0.05,
               keys: tuple[str, ...] = ("family", "eps", "n", "method"),
               where: Callable[[dict], bool] = lambda r: True) -> list[dict]:
-    """FIR, certification rate and power per group, with Wilson intervals (preregistration §2).
+    """Bound-miss rate, FIR, certification rate and power per group, with Wilson intervals
+    (preregistration §2).
 
-    A certification is false when the true Delta is at most 1e-9 x the value range; power is the
-    certification rate among datasets whose Delta is at least 0.1 x the value range.
+    A miss is a bound above the true Delta. A certification is false when the true Delta is at
+    most 1e-9 x the value range; power is the certification rate among datasets whose Delta is at
+    least 0.1 x the value range.
     """
     col = f"lb_{delta:g}"
     groups: dict[tuple, list[dict]] = {}
@@ -133,8 +135,11 @@ def summarise(rows: list[dict], delta: float = 0.05,
         cert = np.array([r[col] > 0 for r in rs])
         false = cert & np.array([r["delta_true"] <= 1e-9 * r["value_range"] for r in rs])
         big = np.array([r["delta_true"] >= 0.1 * r["value_range"] for r in rs])
+        miss = np.array([r[col] > r["delta_true"] for r in rs])
         lo, hi = wilson(int(false.sum()), len(rs))
+        mlo, mhi = wilson(int(miss.sum()), len(rs))
         out.append(dict(zip(keys, key, strict=True), datasets=len(rs),
+                        bmr=miss.mean(), bmr_lo=mlo, bmr_hi=mhi,
                         fir=false.mean(), fir_lo=lo, fir_hi=hi, certified=cert.mean(),
                         no_improvement=float(np.mean(
                             [r["delta_true"] <= 1e-9 * r["value_range"] for r in rs])),

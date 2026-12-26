@@ -52,3 +52,5 @@ def test_summary_counts_false_certifications_and_power():
     (s,) = summarise(rows)
     assert s["datasets"] == 4 and s["fir"] == 0.25 and s["certified"] == 0.5
     assert s["power"] == 0.5 and s["power_n"] == 2 and s["no_improvement"] == 0.5
+    assert s["bmr"] == 0.25  # only the first bound lies above its Delta
+    assert s["fir"] <= s["bmr"]
