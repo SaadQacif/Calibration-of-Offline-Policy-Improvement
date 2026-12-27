@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | **0.8 — DRAFT, not frozen** |
-| Date of this draft | 2026-12-26 |
+| Version | **0.9, draft, not frozen** |
+| Date of this draft | 2026-12-27 |
 | Author | Saad Qacif |
 | Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor checks are recorded (`docs/anchors.md`) and (ii) the timing pilot of §7.1 has run on development families only. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
 
@@ -258,10 +258,24 @@ certification split.
 7. Ensemble LCB: K = 10 tabular Q-estimates fitted on bootstrap resamples, Δ̂ mean minus
    z_{1−δ} × ensemble standard deviation. Two variants: shared bootstrap targets and independent
    targets.
+10. *Added in v0.9.* Robust-model bound: worst-case J of π_c minus best-case J of π_b over an L1
+   confidence set around the maximum-likelihood kernel, by H-step robust backward induction. The
+   radius is √((2/N(s, a)) (log(|S||A| N_max / δ) + |S| log 2)) (Weissman et al., 2003, with a
+   union bound over pairs, over the 2^|S| events and over the N_max possible counts), radius 2
+   for unvisited pairs. On the event that the true kernel is in the set, which has probability at
+   least 1 − δ, the bound holds for every policy at once, so it uses the whole dataset.
 
 **Track B — methods that build their own policy with their own guarantee.**
-8. SPIBB (Laroche et al., 2019), N∧ fixed on development families.
-9. Robust baseline-regret minimisation (Petrik, Ghavamzadeh & Chow, 2016).
+8. Π_b-SPIBB (Laroche et al., 2019), N∧ fixed on development families (§7.2). Its Theorem 2 gives
+   ρ(π, M) ≥ ρ(π_b, M) − ζ with probability 1 − δ, where ρ is the infinite-horizon discounted value
+   and ζ = 4V_max/(1 − γ) · √((2/N∧) log(2|S||A|2^|S|/δ)) − ρ(π, M̂) + ρ(π_b, M̂), V_max = R_max/(1 − γ).
+   Its bound on the improvement is −ζ. Bootstrapped pairs are those with N(s, a) < N∧, as in the
+   paper (its public code uses ≤), and unseen pairs follow the study's self-loop rule. It is scored
+   on −ζ against J (the study's target) and against ρ (its own target).
+9. *Withdrawn in v0.9.* Robust baseline-regret minimisation (Petrik, Ghavamzadeh & Chow, 2016):
+   the problem is NP-hard and the paper's approximate algorithm is defined for a deterministic
+   baseline policy, while every baseline in this study is stochastic. Method 10 keeps a
+   robust-model method in the study.
 
 **Baseline value.** J(π_b) is not treated as known; every method bounds the difference Δ from
 data. (author's choice, §10)
@@ -310,6 +324,14 @@ Each method gets the same budget of 8 configurations, evaluated on F1–F3 only.
 configuration is the one with the highest power among configurations whose development BMR
 Wilson upper bound is ≤ δ; if none qualifies, the one with the lowest BMR. This rule is fixed
 here so it cannot be chosen after seeing held-out results.
+Methods 1, 2, 4, 5, 6, 7 and 10 have no free hyperparameter left: their sample sizes (B, M, K),
+δ-splits and priors are fixed in §5, so each has one configuration. SPIBB's N∧ is chosen from
+{5, 7, 10, 15, 20, 30, 50, 100} (the grid of its paper without 70) on every development cell with
+R = 200. Because −ζ is far below zero at these sizes, every N∧ is expected to have power 0, and
+the rule above would then not separate them; ties are broken by the rule's counterpart for a
+method that builds its own policy: the highest mean true improvement J(π) − J(π_b) among
+configurations whose rate of J(π) < J(π_b) has Wilson upper bound ≤ δ, or if none qualifies, the
+lowest such rate. This tie-break was written before the search was run.
 
 ### 7.3 Randomness
 Every dataset is generated from a counter-based seed (method-independent), so all methods see
@@ -418,3 +440,7 @@ above δ / η.
 * 0.8 (2026-12-26): the independent-target ensemble decides H1; the shared-target variant is a
   secondary analysis. The choice was made after the development pilot had been seen, in the
   direction that makes H1 harder to support (reasons in §3).
+* 0.9 (2026-12-27): SPIBB specified (§5, method 8), with the bootstrapping rule of the paper and
+  its bound −ζ; its gridworld reproduced (`docs/anchors.md`). Method 9 withdrawn and method 10, a
+  robust-model bound with exact validity, added (§5). §7.2 states which methods have
+  hyperparameters, SPIBB's grid and a tie-break, written before the search was run.
