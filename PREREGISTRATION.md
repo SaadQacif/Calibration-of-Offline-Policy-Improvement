@@ -2,13 +2,14 @@
 
 | | |
 |---|---|
-| Version | **0.10, draft, not frozen** |
+| Version | **0.11, draft, not frozen** |
 | Date of this draft | 2026-12-27 |
 | Author | Saad Qacif |
 | Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor checks are recorded (`docs/anchors.md`), (ii) the timing pilot of §7.1 has run on development families only, and (iii) the planted-bug check of §8a has been run on the certification code and its survivors examined. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
 
 Choices marked "author's choice" are listed in §10; they were settled on 2026-12-18. Numbers in
-§3 are reproduced by `scripts/h1_operating_characteristics.py`.
+§3 are reproduced by `scripts/h1_operating_characteristics.py` (H1) and
+`scripts/h2_operating_characteristics.py` (H2).
 
 ---
 
@@ -94,9 +95,17 @@ $`\mathbb{E}[\Delta - L(D)]`$ over certified datasets.
 Confirmatory tests use the held-out families (§4.2) only. Development families are used to fix
 the design and are reported as exploratory. Each hypothesis has three possible outcomes:
 supported, rejected or inconclusive. All intervals are Wilson 95% score intervals
-($`z = 1.959964`$) over independent datasets. When cells are pooled, the pooled count is a sum of
-independent Bernoulli variables with possibly different means; its variance is at most that of a
-binomial with the same mean, so the Wilson interval on the pooled proportion is conservative.
+($`z = 1.959964`$) over independent datasets. Every dataset has its own seed, built from the
+family, the index of $`\varepsilon`$, the index of $`n`$ and the replicate (§7.3), so datasets in
+different cells are independent draws and a dataset at one $`n`$ never contains the one at a smaller
+$`n`$. When cells are pooled, the pooled count is therefore a sum of independent Bernoulli variables
+with possibly different means; its variance is at most that of a binomial with the same mean, so
+the Wilson interval on the pooled proportion is conservative. For the random families of H1 (F1,
+G3 and G6) the 50 MDP draws are fixed by their seeds and shared by every cell, so these intervals
+are conditional on the 50 draws: the claim is about the family as fixed here, those 50 MDPs. A
+draw-clustered bootstrap interval (resampling the 50 draws with all their datasets, 10,000
+resamples) is reported beside each such interval as a secondary analysis that cannot change a
+verdict.
 
 **H1 (primary).** Ensemble lower-confidence-bound certification at $`\delta = 0.05`$ is
 over-confident under low coverage.
@@ -139,20 +148,63 @@ $`m`$ families left. $`C^*`$ does not depend on any method or on data, and the t
 before any method runs (roadmap step 4), so this rule cannot bias H1.
 
 *Random families.* For F1, G3 and G6 each cell's $`R = 1{,}000`$ datasets come from 50 seeded MDP
-draws, 20 datasets per draw. For G4 every dataset has its own draw, as the prior average of H2
-needs (draw $`i`$ serves dataset $`i`$ of every cell). $`C^*`$ is computed for each draw, and a
-dataset belongs to the low-coverage set when its own draw has $`C^* \ge 10`$ at that
-$`\varepsilon`$.
+draws, 20 datasets per draw. For G4 every dataset of every cell has its own draw, seeded like the
+dataset by $`\varepsilon`$, $`n`$ and replicate, so that the datasets of H2 are independent draws
+from the joint law of prior and data, which is the average Proposition 2 is about. $`C^*`$ is
+computed for each draw, and a dataset belongs to the low-coverage set when its own draw has
+$`C^* \ge 10`$ at that $`\varepsilon`$.
 
-**H2.** The exact Dirichlet-posterior bound is calibrated when the test MDPs are drawn from its
-own prior, and degrades gracefully under misspecification. The matched case is family G4 (§4.2),
-whose MDPs are drawn from exactly the prior the method uses. H2 is supported if the prior-averaged
-BMR has Wilson upper bound at most $`\delta`$ in the matched case and at most $`2\delta`$ under
-each preregistered misspecification (§6), and its power is at least that of the best concentration
-bound at the same $`(n, \varepsilon)`$; the concentration bounds compared are methods 1, 2 and 10.
-It is rejected if the matched-case Wilson lower bound exceeds $`\delta`$, and inconclusive
-otherwise. The matched-case claim is also a theorem (§9); a rejection would indicate an
-implementation error, and the analysis would stop until it is found.
+**H2.** The exact Dirichlet-posterior bound (method 6) is calibrated when the test MDPs are drawn
+from its own prior, and degrades gracefully under misspecification. It is decided on three arms,
+each pooled over all 24 cells of the grid (six values of $`\varepsilon`$, four values of $`n`$,
+$`R = 1{,}000`$ datasets per cell), so 24,000 datasets per arm, every dataset with its own MDP
+draw. The matched arm is family G4 (§4.2), whose transitions are drawn from exactly the prior the
+method uses, $`\mathrm{Dirichlet}(\alpha_0 \mathbf{1})`$ with $`\alpha_0 = 1`$. The two
+misspecified arms use the G4 generator unchanged except that the true transitions are drawn with
+concentration 0.1 and 10 while the method still assumes 1 (§6).
+
+*Matched arm.* Under Proposition 2 the matched bound-miss rate is not only at most $`\delta`$ but
+exactly $`k / (M + 1) = 0.05`$ whenever the posterior law of $`\Delta`$ has no atoms (§9). That
+holds here: $`\Delta`$ is a polynomial in the transition probabilities, and unless it is constant
+in them, which needs a degenerate MDP, its level sets have measure zero under a Dirichlet
+posterior. A rule that needs the Wilson upper bound to
+be at most $`\delta`$ would therefore pass a correct implementation only by chance (with
+probability about 0.02 at any number of datasets). The matched arm is instead an equivalence test
+with margin $`\eta = 0.01`$: it passes if the Wilson interval of its pooled BMR lies inside
+$`[\delta - \eta, \delta + \eta] = [0.04, 0.06]`$, and fails if the interval lies wholly outside
+it. The margin is one percentage point, a fifth of $`\delta`$; it is small against the distance
+$`\tau - \delta = 0.05`$ that H1 calls over-confident, so a matched arm that passes is calibrated
+by a standard far stricter than the one H1 applies, and it is large enough that a correct
+implementation passes with probability above 0.99 at 24,000 datasets. Operating characteristics
+(exact binomial computation, 24,000 datasets):
+
+| True BMR | 0.030 | 0.035 | 0.038 | 0.040 | 0.045 | 0.050 | 0.055 | 0.060 | 0.062 | 0.065 | 0.070 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Pr(passes) | 0.000 | 0.000 | 0.000 | 0.026 | 0.971 | 1.000 | 0.910 | 0.024 | 0.001 | 0.000 | 0.000 |
+| Pr(fails) | 1.000 | 0.982 | 0.351 | 0.024 | 0.000 | 0.000 | 0.000 | 0.025 | 0.255 | 0.894 | 1.000 |
+
+A miss rate below the margin fails the matched arm as well as one above it, because the theorem
+says the rate is exactly $`\delta`$: a rate clearly under $`\delta`$ is as much a sign of an
+implementation error as one clearly over it.
+
+*Misspecified arms.* Each passes if the Wilson upper bound of its pooled BMR is at most
+$`2\delta = 0.10`$ and fails if its Wilson lower bound exceeds $`2\delta`$. No exact value is
+known here, so the one-sided rule has no equality problem; at 24,000 datasets it passes with
+probability 0.735 at a true rate of 0.095 and 1.000 at 0.090, and fails with probability 0.725 at
+0.105 and 0.999 at 0.110 (same script).
+
+*Power.* Power is pooled over the matched arm's datasets with $`\Delta \ge 0.1\, V_{\mathrm{range}}`$
+and compared, on the same datasets, with each of the concentration bounds, methods 1, 2 and 10.
+For each of the three, the 95% percentile bootstrap interval of the paired difference in power
+(posterior minus that method; 10,000 resamples of datasets with a fixed seed) must have its lower
+end above $`-0.02`$. The condition is one of non-inferiority with a margin of two percentage points,
+so that a tie in power, which is likely if the concentration bounds rarely certify, does not count
+against the posterior.
+
+*Decision.* H2 is supported if the matched arm passes, both misspecified arms pass and the power
+condition holds for all three methods. It is rejected if the matched arm fails or either
+misspecified arm fails, and inconclusive otherwise. A failed matched arm contradicts a theorem
+(§9), so it would indicate an implementation error, and the analysis would stop until it is found.
 
 **H3.** The concentration-bound methods of the HCOPE and HCPI family (methods 1 and 2) are
 calibrated but under-powered at realistic $`n`$. H3 is supported if, in every held-out family,
@@ -376,9 +428,10 @@ half-width at a rate of 0.05 is about 0.014.
 
 The ablations are run on development families, then repeated once on held-out families after
 v1.0: data reuse against splitting; shared against independent ensemble targets; Dirichlet prior
-strength $`\alpha_0 \in \{0.1, 1, 10\}`$ and prior misspecification (true transitions drawn with
-concentration 0.1 and 10 while the method assumes 1); $`\gamma \in \{0.8, 0.95\}`$; and Gaussian
-reward noise with standard deviation 0.1 times the reward range.
+strength $`\alpha_0 \in \{0.1, 1, 10\}`$; $`\gamma \in \{0.8, 0.95\}`$; and Gaussian reward
+noise with standard deviation 0.1 times the reward range. Prior misspecification (true transitions
+drawn with concentration 0.1 and 10 while the method assumes 1) is not an ablation but the two
+misspecified arms of H2, specified in §3.
 
 ## 7. Procedure
 
@@ -410,8 +463,14 @@ such rate. This tie-break was written before the search was run.
 
 ### 7.3 Randomness
 
-Every dataset is generated from a counter-based seed that does not depend on the method, so all
-methods see identical datasets in every cell.
+Every dataset is generated from a counter-based seed (numpy's `SeedSequence` with spawn keys) built
+from a fixed root, the family, the index of $`\varepsilon`$, the index of $`n`$ and the replicate
+(`offcal.runner.run_dataset`). The seed does not depend on the method, so all methods see identical
+datasets in every cell, and it differs between cells, so datasets in different cells are
+independent: a dataset at one $`n`$ is a fresh draw, not an extension of the dataset at a smaller
+$`n`$. Each method's own randomness comes from a second root with the same keys and the method's
+index. For F1, G3 and G6 the 50 MDP draws are seeded by draw index alone and shared by every cell;
+for G4 each dataset's MDP is seeded with the dataset's own keys (§3).
 
 ### 7.4 Held-out run
 
@@ -470,7 +529,9 @@ every result it affects is labelled as deviating from the preregistration.
 prior-averaged probability that the posterior bound lies above the true $`\Delta`$ (its BMR) is at
 most $`\delta`$ (Proposition 1), and at most $`\lfloor \delta (M + 1) \rfloor / (M + 1)`$ when the
 bound is the order statistic of $`M`$ exact posterior draws (Proposition 2); FIR is bounded by the
-same quantity. Neither needs data splitting. For a fixed MDP there is no guarantee; at most a prior
+same quantity. When the posterior law of $`\Delta`$ has no atoms the second statement is an
+equality: the matched BMR is exactly $`\lfloor \delta (M + 1) \rfloor / (M + 1)`$, which is 0.05 at
+$`M = 1{,}999`$ and $`\delta = 0.05`$. This is why H2's matched arm is an equivalence test (§3). Neither needs data splitting. For a fixed MDP there is no guarantee; at most a prior
 mass $`\eta`$ of MDPs can have a BMR above $`\delta / \eta`$.
 
 ## 10. Author decisions (settled 2026-12-18)
@@ -548,3 +609,17 @@ $`-\infty`$ is a valid "no claim", not a failure, and scores Track B's own guara
 §5 already said, not on $`J`$. H2 names the concentration bounds it is compared with (methods 1, 2
 and 10) and H3 names its methods (1 and 2). §7.2 states the budget as at most 8 configurations, so
 that it agrees with the methods that have one. The freeze rule adds the planted-bug check of §8a.
+
+**0.11 (2026-12-27).** A second review before the freeze; no held-out family was used. H2's
+decision rule is replaced. In the matched case Proposition 2 makes the bound-miss rate exactly
+$`\delta`$, so the earlier rule (Wilson upper bound at most $`\delta`$) would have supported a
+correct implementation with probability about 0.02 and rejected it with probability about 0.025
+(`scripts/h2_operating_characteristics.py`). The matched arm is now an equivalence test with margin
+0.01, with its operating characteristics; the misspecified arms, the cells and datasets of each
+arm, the family their MDPs come from and the power comparison (paired, with a non-inferiority
+margin, against each concentration bound) are stated. G4 now gives every dataset of every cell its
+own MDP draw, so that H2's datasets are independent. §3 and §7.3 state how datasets are seeded and
+that datasets in different cells are independent, and that the intervals of the random families of
+H1 are conditional on their 50 draws, with a draw-clustered interval as a secondary analysis. §9
+states the equality case. Prior misspecification moves from the ablations to H2, where it already
+served.
