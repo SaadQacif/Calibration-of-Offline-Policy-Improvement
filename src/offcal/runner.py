@@ -19,7 +19,7 @@ from scipy import stats
 
 from .benchmark import candidate_policy, make_problem
 from .coverage import behaviour_policy, optimal_policy, reference_policy
-from .data import Trajectories, dataset_rng, sample_trajectories
+from .data import Trajectories, dataset_rng, sample_trajectories, transition_counts
 from .exact import (
     concentrability,
     infinite_horizon_values,
@@ -110,11 +110,14 @@ def run_dataset(family: str, eps_index: int, eps: float, n_index: int, n: int, r
     pi_c = candidate_policy(problem, cand)
     delta_true = policy_value(mdp, pi_c) - policy_value(mdp, pi_b)
     d_b = occupancy(mdp, pi_b)
+    tried = transition_counts(cert, mdp.n_states, mdp.n_actions).sum(axis=2) > 0
     base = {
         "family": family, "draw": draw, "eps": eps, "n": n, "replicate": replicate,
         "cstar": concentrability(occupancy(mdp, facts.pi_star), d_b),
         "c_candidate": concentrability(occupancy(mdp, pi_c), d_b),
         "delta_true": delta_true, "value_range": facts.value_hi - facts.value_lo,
+        # the certification split never tried a pair the candidate reaches (docs/derivations.md §3)
+        "cert_misses_support": bool(np.any((occupancy(mdp, pi_c) > 0) & ~tried)),
     }
     rows = []
     for k, method in enumerate(methods):

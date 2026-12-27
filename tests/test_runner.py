@@ -141,3 +141,10 @@ def test_datasets_in_different_cells_are_independent_draws():
     assert np.array_equal(small.states, again.states)
     assert not np.array_equal(big.states[:50], small.states)
     assert not np.array_equal(other_eps.states, small.states)
+
+
+def test_rows_record_whether_the_certification_split_missed_the_candidates_support():
+    few = run_dataset("F3", 5, 1.0, 0, 50, 0, 200, [HCOPEStudentT()])[0]
+    many = run_dataset("F3", 0, 0.0, 3, 5000, 0, 200, [HCOPEStudentT()])[0]
+    assert isinstance(few["cert_misses_support"], bool)
+    assert many["cert_misses_support"] is False
