@@ -18,7 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy import stats
+from scipy import sparse, stats
 
 from .benchmark import Problem
 from .data import Trajectories, transition_counts
@@ -187,9 +187,13 @@ def batched_values(kernels: np.ndarray, problem: Problem, pis: list[np.ndarray],
 def _resampled_kernels(cert: Trajectories, problem: Problem, n: int,
                        rng: np.random.Generator) -> np.ndarray:
     S, A = problem.n_states, problem.n_actions
-    per_traj = trajectory_counts(cert, S, A)
     weights = rng.multinomial(cert.n, np.full(cert.n, 1.0 / cert.n), size=n).astype(np.float64)
-    return kernels_from_counts(weights @ per_traj, S, A)
+    # sparse product: each trajectory has at most H nonzero transition counts, so this equals
+    # weights @ trajectory_counts(cert, S, A) exactly (integer counts) at a fraction of the cost
+    flat = ((cert.states[:, :-1] * A + cert.actions) * S + cert.states[:, 1:]).ravel()
+    rows = np.repeat(np.arange(cert.n), cert.horizon)
+    per_traj = sparse.csr_matrix((np.ones(flat.size), (rows, flat)), shape=(cert.n, S * A * S))
+    return kernels_from_counts(np.asarray((per_traj.T @ weights.T).T), S, A)
 
 
 @dataclass(frozen=True)

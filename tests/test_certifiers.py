@@ -237,3 +237,18 @@ def test_resampled_models_give_unseen_pairs_a_self_loop():
     np.testing.assert_allclose(P[0, 0], [0, 0, 1])
     for s, a in [(0, 1), (1, 0), (1, 1), (2, 0), (2, 1)]:
         np.testing.assert_allclose(P[s, a], np.eye(S)[s])
+
+
+def test_sparse_resampling_equals_the_dense_product():
+    from offcal.certifiers import _resampled_kernels, kernels_from_counts, trajectory_counts
+
+    m = f3()
+    pi_b = uniform_policy(m)
+    pr = make_problem(m, pi_b)
+    cert = sample_trajectories(m, pi_b, 60, dataset_rng(40)).split()[1]
+    fast = _resampled_kernels(cert, pr, 50, dataset_rng(41))
+    weights = dataset_rng(41).multinomial(cert.n, np.full(cert.n, 1.0 / cert.n), size=50)
+    dense = kernels_from_counts(weights.astype(float) @ trajectory_counts(cert, m.n_states,
+                                                                           m.n_actions),
+                                m.n_states, m.n_actions)
+    np.testing.assert_array_equal(fast, dense)
