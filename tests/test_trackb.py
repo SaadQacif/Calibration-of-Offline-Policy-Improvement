@@ -104,3 +104,18 @@ def test_equal_q_actions_do_not_make_policy_iteration_cycle():
     pi_b = np.full((S, 3), 1 / 3)
     pi = pi_b_spibb(P, R, pi_b, np.ones((S, 3), bool), np.full((S, 3), 100), 20, 0.95)
     np.testing.assert_allclose(pi[:, 0], 1.0)
+
+
+def test_bootstrapping_rule_at_a_count_equal_to_n_wedge():
+    """A pair seen exactly N_wedge times is trusted under the paper's rule (bootstrapped only if
+    N < N_wedge) and bootstrapped under the public code's rule (N <= N_wedge)."""
+    S = 2
+    P = np.zeros((S, 2, S))
+    P[:, :, 1] = 1.0
+    R = np.array([[0.0, 1.0], [0.0, 0.0]])
+    pi_b = np.full((S, 2), 0.5)
+    counts = np.array([[20, 20], [20, 20]])
+    paper = pi_b_spibb(P, R, pi_b, np.ones((S, 2), bool), counts, 20, 0.9)
+    code = pi_b_spibb(P, R, pi_b, np.ones((S, 2), bool), counts, 20, 0.9, strict=True)
+    np.testing.assert_allclose(paper[0], [0.0, 1.0])
+    np.testing.assert_allclose(code[0], [0.5, 0.5])

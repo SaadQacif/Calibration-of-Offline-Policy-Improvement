@@ -118,3 +118,12 @@ def test_track_b_is_not_run_when_gamma_is_one(monkeypatch):
     monkeypatch.setattr(runner, "family_mdp", lambda *a: (undiscounted, 0))
     rows = run_dataset("F3", 0, 0.0, 0, 50, 0, 200, [HCOPEStudentT(), SPIBB()])
     assert [r["method"] for r in rows] == ["hcope_t"]
+
+
+def test_a_bound_equal_to_the_truth_is_not_a_miss():
+    """The miss is L > Delta, strictly (preregistration §2)."""
+    base = dict(family="F3", eps=0.5, n=50, method="m", seconds=0.0, cstar=1.0, value_range=10.0)
+    rows = [dict(base, delta_true=0.5, **{"lb_0.05": 0.5}),
+            dict(base, delta_true=0.5, **{"lb_0.05": 0.5 + 1e-12})]
+    (s,) = summarise(rows)
+    assert s["bmr"] == 0.5

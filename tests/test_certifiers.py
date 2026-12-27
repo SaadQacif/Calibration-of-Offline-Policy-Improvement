@@ -210,3 +210,30 @@ def test_proposition_2_at_study_settings_through_the_certifier():
         misses += lb > policy_value(mdp, pi_c) - policy_value(mdp, pi_b)
     se = np.sqrt(0.05 * 0.95 / reps)
     assert abs(misses / reps - 0.05) < 4 * se
+
+
+def test_wis_bootstrap_gives_no_claim_when_most_resamples_carry_no_weight():
+    """Over 50 steps of uniform behaviour almost no trajectory follows a deterministic candidate,
+    so most resamples have all weights zero; such a resample has no WIS estimate and must count
+    as -inf, not as an estimate of zero."""
+    m = f3()
+    pi_b = uniform_policy(m)
+    pr = make_problem(m, pi_b)
+    d = sample_trajectories(m, pi_b, 40, dataset_rng(31))
+    cert = d.split()[1]
+    pi_c = np.tile([1.0, 0.0], (m.n_states, 1))
+    lb = WISBootstrap().lower_bounds(pr, cert, d, pi_c, DELTAS, dataset_rng(32))
+    assert np.all(lb == -np.inf)
+
+
+def test_resampled_models_give_unseen_pairs_a_self_loop():
+    """The rule of Hanna, Stone and Niekum (2017), shared with offcal.benchmark.empirical_mdp."""
+    from offcal.certifiers import kernels_from_counts
+
+    S, A = 3, 2
+    counts = np.zeros((1, S, A, S))
+    counts[0, 0, 0, 2] = 4
+    P = kernels_from_counts(counts, S, A)[0]
+    np.testing.assert_allclose(P[0, 0], [0, 0, 1])
+    for s, a in [(0, 1), (1, 0), (1, 1), (2, 0), (2, 1)]:
+        np.testing.assert_allclose(P[s, a], np.eye(S)[s])
