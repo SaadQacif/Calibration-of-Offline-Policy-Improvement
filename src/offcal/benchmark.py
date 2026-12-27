@@ -50,6 +50,7 @@ class Problem:
     return_hi: float  # largest possible return of one trajectory
 
     reward_lo: float  # smallest possible one-step reward
+    reward_hi: float  # largest possible one-step reward
 
     @property
     def return_width(self) -> float:
@@ -93,7 +94,7 @@ def make_problem(mdp: TabularMDP, pi_b: np.ndarray) -> Problem:
     c = np.asarray(mdp.R) if u is None else np.asarray(mdp.R) - mdp.expect(u)
     return Problem(mdp.n_states, mdp.n_actions, c, None if u is None else np.asarray(u),
                    np.asarray(mdp.rho0), mdp.gamma, mdp.horizon, np.asarray(mdp.valid), pi_b,
-                   r_lo * mass, r_hi * mass, r_lo)
+                   r_lo * mass, r_hi * mass, r_lo, r_hi)
 
 
 def empirical_mdp(problem: Problem, counts: np.ndarray) -> FiniteMDP:

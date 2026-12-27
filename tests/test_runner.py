@@ -54,3 +54,13 @@ def test_summary_counts_false_certifications_and_power():
     assert s["power"] == 0.5 and s["power_n"] == 2 and s["no_improvement"] == 0.5
     assert s["bmr"] == 0.25  # only the first bound lies above its Delta
     assert s["fir"] <= s["bmr"]
+
+
+def test_track_b_rows_carry_the_improvement_of_their_own_policy():
+    from offcal.trackb import SPIBB
+
+    a, b = run_dataset("F3", 3, 0.75, 1, 200, 0, 200, [HCOPEStudentT(), SPIBB(n_wedge=10)])
+    assert a["track"] == "A" and b["track"] == "B"
+    assert "rho_delta_true" in b and b["c_candidate"] >= 1.0
+    # SPIBB's own policy differs from the shared candidate, so its improvement can differ
+    assert np.isfinite(b["delta_true"]) and np.isfinite(b["rho_delta_true"])

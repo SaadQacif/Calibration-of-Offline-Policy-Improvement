@@ -20,7 +20,13 @@ from scipy import stats
 from .benchmark import candidate_policy, make_problem
 from .coverage import behaviour_policy, optimal_policy, reference_policy
 from .data import dataset_rng, sample_trajectories
-from .exact import concentrability, occupancy, policy_value, value_range
+from .exact import (
+    concentrability,
+    infinite_horizon_values,
+    occupancy,
+    policy_value,
+    value_range,
+)
 from .families import f1, f2, f3
 from .mdp import FiniteMDP
 
@@ -74,7 +80,13 @@ def _facts(mdp: FiniteMDP) -> _MDPFacts:
 
 def run_dataset(family: str, eps_index: int, eps: float, n_index: int, n: int, replicate: int,
                 reps: int, methods: list, deltas: Iterable[float] = DELTAS) -> list[dict]:
-    """All methods on one dataset; one row per method."""
+    """All methods on one dataset; one row per method.
+
+    Track A methods (with ``lower_bounds``) bound the improvement of the shared candidate. Track B
+    methods (with ``fit``) return their own policy and bounds; their rows carry the improvement of
+    that policy, both for the study's target J and for the infinite-horizon value rho that their
+    own guarantee is stated for (``rho_delta_true``).
+    """
     deltas = np.asarray(tuple(deltas), dtype=np.float64)
     mdp, draw = family_mdp(family, replicate, reps)
     facts = _facts(mdp)
@@ -97,8 +109,18 @@ def run_dataset(family: str, eps_index: int, eps: float, n_index: int, n: int, r
     for k, method in enumerate(methods):
         rng = dataset_rng(METHOD_ROOT, fid, eps_index, n_index, replicate, k)
         t0 = time.perf_counter()
-        lb = method.lower_bounds(problem, cert, data, pi_c, deltas, rng)
-        row = dict(base, method=method.name, seconds=time.perf_counter() - t0)
+        if hasattr(method, "fit"):
+            pi, lb = method.fit(problem, data, deltas, rng)
+            seconds = time.perf_counter() - t0
+            rho = mdp.rho0 @ (infinite_horizon_values(mdp, pi)
+                              - infinite_horizon_values(mdp, pi_b))
+            row = dict(base, track="B", method=method.name, seconds=seconds,
+                       delta_true=policy_value(mdp, pi) - policy_value(mdp, pi_b),
+                       rho_delta_true=float(rho),
+                       c_candidate=concentrability(occupancy(mdp, pi), d_b))
+        else:
+            lb = method.lower_bounds(problem, cert, data, pi_c, deltas, rng)
+            row = dict(base, track="A", method=method.name, seconds=time.perf_counter() - t0)
         row.update({f"lb_{d:g}": float(v) for d, v in zip(deltas, lb, strict=True)})
         rows.append(row)
     return rows
