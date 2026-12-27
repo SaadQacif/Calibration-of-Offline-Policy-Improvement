@@ -347,29 +347,55 @@ $`n = 5{,}000`$, each with $`R = 1{,}000`$ datasets. No held-out family is invol
 
 In each scored cell, $`\kappa`$ and $`\lambda`$ are measured from the independent-target ensemble's
 own output, as in the check above (the bound is linear in $`z_{1-\delta}`$, so the ensemble mean and
-standard deviation follow from the bounds the runner records at two values of $`\delta`$), and the share of datasets whose certification split misses at
-least one pair with positive occupancy under the candidate is recorded. Four statements are made.
+standard deviation follow from the bounds the runner records at $`\delta = 0.05`$ and 0.2), and the
+share of datasets whose certification split misses at least one pair with positive occupancy under
+the candidate is recorded. Four statements are made, all at $`\delta = 0.05`$, and each is scored by
+`offcal.predictions`, committed before the study was run.
 
-First, in every scored cell where the bootstrap is accurate, meaning a measured $`\kappa`$ within
-$`[0.90, 1.00]`$ and $`|\lambda| \le 0.1`$, the independent ensemble's miss rate at
-$`\delta = 0.05`$ has a Wilson interval that contains 0.0756, and pooled over those cells its
-calibration curve contains 0.027, 0.076, 0.126 and 0.222 at the four values of $`\delta`$. This is
-the part of the miss rate that comes from the ensemble size alone.
+*Revision of 2026-12-27.* This subsection replaces its first version, pushed earlier the same day
+and also before any study run. The first version asked every qualifying cell to pass a fixed test,
+so it would have failed with high probability even if the theory were exactly right: a cell whose
+measured $`\kappa`$ and $`\lambda`$ sit at the edge of the window has a true rate of up to 0.102,
+and asking each of tens of cells to lie within 0.02 of the formula fails on binomial noise alone.
+The statements below are judged on pooled or multiplicity-adjusted statistics, and their operating
+characteristics are given. No development-study result had been seen when either version was
+written.
 
-Second, in every scored cell where the certification split misses part of the candidate's support
-in at most 10% of datasets, the observed miss rate lies within 0.02 of Proposition 4 evaluated at
-the cell's measured $`\kappa`$ and $`\lambda`$. Where that share is above 10%, the observed rate is
-expected to exceed the formula, because $`A`$ is then a mixture.
+**Statement 1 (the ensemble-size effect).** Pooled over the scored cells where the bootstrap is
+accurate, meaning a measured $`\kappa \in [0.90, 1.00]`$ and $`|\lambda| \le 0.1`$, the Wilson 95%
+lower bound of the miss rate exceeds 0.05. Corollary 4 puts the rate at 0.0756 at the ideal point,
+and Proposition 4 puts it between 0.056 and 0.102 over the window. With at least three such cells
+the statement holds with probability 1.000 at a true pooled rate of 0.0756 and about 0.026 at a true
+rate of 0.05; at 0.06 it holds with probability 0.69 with three cells and 0.99 with ten. With fewer
+than three such cells it is reported as not assessable.
 
-Third, within each family and each $`n`$, the miss rate does not decrease as $`C^*`$ grows by more
-than the sum of the two Wilson half-widths of adjacent values of $`\varepsilon`$.
+**Statement 2 (the formula fits).** In the scored cells where the certification split misses the
+candidate's support in at most 10% of datasets, the difference between the observed miss rate and
+Proposition 4 at the cell's own measured $`\kappa`$ and $`\lambda`$ is standardised by a bootstrap
+over the cell's datasets (2,000 resamples), which carries the binomial error, the error in the
+measured $`\kappa`$ and $`\lambda`$, and their correlation. The statement holds if the pooled
+standardised difference lies within $`\pm 2.576`$ and no single cell's exceeds the Bonferroni bound
+$`z_{1 - 0.005/m}`$ for its $`m`$ cells. In the Gaussian model of Proposition 4 it holds with
+probability 0.990, 0.985 and 0.980 for 10, 24 and 48 cells; if the error of the ensemble mean has
+$`t_4`$ tails instead, or every miss probability is 0.02 higher than the formula, it holds with
+probability 0.000 at each of those sizes.
 
-Fourth, the shared-target variant misses more often than the independent one in at least 90% of
-scored cells, and its measured $`\kappa`$ is below that of the independent variant in every scored
-cell.
+**Statement 3 (coverage).** The miss rate rises as $`C^*`$ grows: a stratified Cochran-Armitage
+trend test over the index of $`\varepsilon`$, which orders $`C^*`$ in every development family, with
+one stratum per (family, $`n`$), is positive with one-sided $`p < 0.01`$. Over 8 strata of 6 cells it
+holds with probability 0.013 when the rate is flat, 0.66 when it rises by 0.002 per step of
+$`\varepsilon`$, and 1.000 when it rises by 0.005 or more.
 
-Each statement is reported as holding or not, cell by cell, with no adjustment after the fact. A
-statement that fails is reported as failed.
+**Statement 4 (correlated members).** On the same datasets, the shared-target ensemble misses more
+often than the independent one (one-sided exact McNemar test, $`p < 0.01`$), and its measured
+$`\kappa`$ is below the independent one's in significantly more than half of the scored cells
+(one-sided sign test, $`p < 0.01`$). Over 48 cells both hold with probability 1.000 when the shared
+variant misses 0.09 of the time against 0.08, and with probability 0.000 when the two are the same.
+
+The operating characteristics are computed with the scoring code itself on simulated cells of
+$`R = 1{,}000`$ datasets (`scripts/t2_operating_characteristics.py`, 200 simulations per entry and
+300 bootstrap resamples, 1,000 simulations for statement 3). Each statement is reported as holding,
+failing or not assessable, with its statistic, and a failed statement is reported as failed.
 
 ## 4. The posterior bound under a misspecified prior
 
