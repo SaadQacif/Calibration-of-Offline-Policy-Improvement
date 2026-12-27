@@ -67,15 +67,25 @@ def pi_b_spibb(P: np.ndarray, R: np.ndarray, pi_b: np.ndarray, valid: np.ndarray
     In each state, actions that are bootstrapped keep their baseline probability; the baseline
     mass of the others goes to the one among them with the highest Q. Bootstrapped means
     N(s, a) < n_wedge (paper) or, with ``strict``, N(s, a) <= n_wedge (public code). Ties go to the
-    first action, as in the code. Returns the converged policy.
+    first action, as in the code, and an action is replaced only by one whose Q is higher by
+    more than rounding error. Returns the converged policy.
     """
     trusted = (counts_sa > n_wedge if strict else counts_sa >= n_wedge) & valid
     free_mass = np.where(trusted, pi_b, 0.0).sum(axis=1)
     base = np.where(trusted, 0.0, pi_b)
     pi = pi_b.copy()
+    current = None
     for _ in range(max_iter):
         _, q = discounted_values(P, R, pi, gamma)
-        best = np.argmax(np.where(trusted, q, -np.inf), axis=1)
+        qt = np.where(trusted, q, -np.inf)
+        best = np.argmax(qt, axis=1)
+        if current is not None:
+            # keep the current action unless another is better by more than rounding error;
+            # without this, two actions with equal Q can swap forever
+            tol = 1e-10 * max(1.0, float(np.abs(q).max()))
+            keep = qt[np.arange(len(best)), current] >= qt[np.arange(len(best)), best] - tol
+            best = np.where(keep, current, best)
+        current = best
         new = base.copy()
         rows = np.flatnonzero(trusted.any(axis=1))
         new[rows, best[rows]] += free_mass[rows]

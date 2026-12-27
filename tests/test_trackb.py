@@ -91,3 +91,16 @@ def test_spibb_method_returns_a_policy_and_bounds():
     pi, lb = SPIBB(n_wedge=20).fit(pr, d, np.array([0.05, 0.2]), dataset_rng(3))
     np.testing.assert_allclose(pi.sum(axis=1), 1.0)
     assert lb.shape == (2,) and lb[0] <= lb[1]
+
+
+def test_equal_q_actions_do_not_make_policy_iteration_cycle():
+    """Two copies of the same action have equal Q up to rounding; the first stays chosen."""
+    rng = np.random.default_rng(3)
+    S = 6
+    P1 = rng.dirichlet(np.ones(S), size=S)
+    P = np.stack([P1, P1, rng.dirichlet(np.ones(S), size=S)], axis=1)
+    R = np.repeat(rng.random((S, 1)), 3, axis=1)
+    R[:, 2] -= 1.0
+    pi_b = np.full((S, 3), 1 / 3)
+    pi = pi_b_spibb(P, R, pi_b, np.ones((S, 3), bool), np.full((S, 3), 100), 20, 0.95)
+    np.testing.assert_allclose(pi[:, 0], 1.0)
