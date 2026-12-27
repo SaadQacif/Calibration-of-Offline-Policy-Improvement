@@ -155,10 +155,112 @@ all of it, on MDPs with $`S = 4`$, $`A = 2`$ and $`H = 8`$ drawn from the method
 $`n = 12`$ trajectories. Over 3,000 datasets the miss rate $`\Pr(\Delta < \hat L)`$ was 0.045,
 against an exact 0.05, within 1.2 standard errors.
 
+## 2. Selection bias: a valid bound applied to a candidate chosen on the same data
+
+This section is theory step T1 of the roadmap. It explains why Track A certifies on a split the
+candidate never saw (preregistration §5), why the two methods allowed to use the whole dataset are
+exactly those whose guarantee holds for every policy at once, and what the data-reuse ablation of
+§6 is expected to find.
+
+### 2.1 Setting
+
+Let $`\pi_1, \dots, \pi_K`$ be a finite set of candidate policies fixed before the data are seen,
+with true improvements $`\Delta_k = J(\pi_k) - J(\pi_b)`$. For each $`k`$ a method returns a lower
+bound $`L_k(D)`$ that is valid pointwise: its excess $`E_k = L_k(D) - \Delta_k`$ satisfies
+
+```math
+q_k(t) = \Pr(E_k > t), \qquad q_k(0) \le \delta .
+```
+
+A selection rule $`\hat k(D)`$ picks one candidate from the same data, and the method reports
+$`L_{\hat k}`$. The selected bound misses on the event $`\mathcal{E} = \{L_{\hat k} > \Delta_{\hat k}\}`$.
+Write $`s = \max_k \Delta_k - \min_k \Delta_k`$ for the spread of the true improvements over the
+candidate set.
+
+### 2.2 Result
+
+**Proposition 3 (selection on the same data).**
+
+(a) For every selection rule, $`\Pr(\mathcal{E}) \le \Pr(\bigcup_k \{E_k > 0\}) \le \sum_k q_k(0) \le K\delta`$.
+
+(b) If the rule certifies the candidate with the largest bound, $`\hat k \in \arg\max_k L_k`$ with
+any tie-breaking, then $`\Pr(\mathcal{E}) \ge \Pr(\max_k E_k > s)`$, and if the excesses
+$`E_1, \dots, E_K`$ are independent,
+
+```math
+\Pr(\mathcal{E}) \ge 1 - \prod_{k=1}^{K} \bigl(1 - q_k(s)\bigr).
+```
+
+(c) If moreover all candidates have the same improvement ($`s = 0`$), then
+$`\mathcal{E} = \bigcup_k \{E_k > 0\}`$ exactly, and with independent excesses
+
+```math
+\Pr(\mathcal{E}) = 1 - \prod_{k=1}^{K} \bigl(1 - q_k(0)\bigr),
+```
+
+which equals $`1 - (1 - \delta)^K`$ when every bound has level exactly $`\delta`$.
+
+*Proof.* (a) On $`\mathcal{E}`$ the excess of the selected candidate is positive, so some $`E_k`$
+is positive; the second inequality is the union bound. (b) Let $`\Delta_{\max}`$ and
+$`\Delta_{\min}`$ be the largest and smallest improvements. For every $`j`$,
+$`L_j - \Delta_j \le L_j - \Delta_{\min} \le \max_k L_k - \Delta_{\min}`$, so
+$`\max_j E_j - s \le \max_k L_k - \Delta_{\max}`$. Since $`L_{\hat k} = \max_k L_k`$ and
+$`\Delta_{\hat k} \le \Delta_{\max}`$,
+
+```math
+L_{\hat k} - \Delta_{\hat k} \ge \max_k L_k - \Delta_{\max} \ge \max_j E_j - s ,
+```
+
+so $`\{\max_j E_j > s\} \subseteq \mathcal{E}`$. With independent excesses,
+$`\Pr(\max_j E_j > s) = 1 - \prod_j (1 - q_j(s))`$. (c) With $`s = 0`$, (b) gives
+$`\bigcup_k \{E_k > 0\} \subseteq \mathcal{E}`$ and (a) gives the reverse inclusion. $`\blacksquare`$
+
+**Corollary 3 (splitting restores the level).** If $`\hat k`$ depends only on a part $`D_1`$ of the
+data and each $`L_k`$ is computed on a part $`D_2`$ independent of $`D_1`$, then
+$`\Pr(\mathcal{E}) = \mathbb{E}\bigl[q_{\hat k}(0)\bigr] \le \delta`$, because conditionally on
+$`D_1`$ the selected bound is a fixed candidate's bound on fresh data.
+
+### 2.3 What it means for the study
+
+The union bound in (a) is the right order and cannot be improved in general: by (c), $`K`$
+exchangeable candidates whose bounds have level exactly $`0.05`$ give a selected miss rate of
+$`1 - 0.95^K`$, which is 0.0975 for two candidates, 0.226 for five, 0.401 for ten and 0.642 for
+twenty. By (b), what matters is not the total number of candidates but the number whose improvement
+lies within the spread $`s`$ of the best one, each contributing its probability $`q_k(s)`$ of
+overshooting by more than $`s`$: many near-optimal candidates make the selected bound fail often,
+while candidates far below the best barely count. This is the lower bound that roadmap step T1
+asked for.
+
+The study's candidate rule is the maximum-likelihood optimum, not the largest bound, so
+Proposition 3(b) does not apply to it directly; (a) does, and so does Corollary 3. Track A
+therefore chooses the candidate on one half of the data and certifies it on the other half, which
+by Corollary 3 keeps every pointwise-valid method at its nominal level whatever the candidate rule.
+Methods 6 and 10 may use the whole dataset for a different reason: the posterior guarantee of §1
+holds for a measurable data-dependent candidate (Proposition 2), and the robust-model bound holds
+for every policy at once on its confidence event, so neither relies on pointwise validity. The
+data-reuse ablation of preregistration §6 measures how far the other methods drift when the split
+is dropped; Proposition 3 says the drift is bounded by the number of candidates the rule can
+effectively choose between, and is largest in cells where many policies are nearly as good as the
+best.
+
+### 2.4 Exact check
+
+`tests/test_selection.py` checks Proposition 3 and Corollary 3 by enumerating every dataset of a
+one-step tabular MDP ($`H = 1`$) with $`K`$ actions whose rewards are Bernoulli, each action tried
+$`n`$ times, a known baseline value, and the one-sided Clopper-Pearson bound for each action, which
+is valid pointwise. With $`n = 12`$ and equal means 0.4, each bound alone misses with probability
+$`q = 0.0153`$ (below $`\delta`$, because the binomial is discrete); certifying the action with the
+largest bound gives exact selected miss rates of 0.0303, 0.0451, 0.0597 and 0.0740 for
+$`K = 2, 3, 4, 5`$, equal to $`1 - (1 - q)^K`$ to $`10^{-10}`$, so four pointwise-valid bounds
+already exceed $`\delta = 0.05`$ after selection. With unequal means the exact rate lies between
+the bounds of (a) and (b) in every case tried, and choosing the action on a first part of the data
+and certifying it on a second gives exactly $`q`$, as Corollary 3 says.
+
 ## Change log
 
 On 2026-12-20, Propositions 1 and 2 were written with proofs. Later the same day the assumptions
 were stated, the rank lemma gained its treatment of ties and its equality case, and Corollary 1
 (the posterior must condition on the candidate split too), the sharpness remark, the choice
 $`M = 1{,}999`$ and the numerical check were added. On 2026-12-27 the check at the study's
-settings was added and the document was set in GitHub's mathematics syntax.
+settings was added, the document was set in GitHub's mathematics syntax, and section 2 (selection
+bias: Proposition 3 and Corollary 3, with an exact check by enumeration) was added.
