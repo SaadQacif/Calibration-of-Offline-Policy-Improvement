@@ -165,3 +165,48 @@ def test_shared_targets_shrink_the_ensemble_spread():
     lo_indep = EnsembleLCB(False, 50).lower_bounds(pr, cert, d, pi_c, DELTAS, dataset_rng(14))
     spread = lambda lo: lo[-1] - lo[0]  # noqa: E731 (proportional to the ensemble sd)
     assert spread(lo_shared) < spread(lo_indep)
+
+
+def test_independent_ensemble_is_the_normal_approximation_of_the_model_bootstrap():
+    """With the same random stream, the independent-target ensemble's members are exactly the
+    model bootstrap's resampled models, so its bound is mean - z sd of the same values."""
+    from offcal.certifiers import _resampled_kernels
+
+    m = f3()
+    pr = make_problem(m, uniform_policy(m))
+    d = sample_trajectories(m, uniform_policy(m), 300, dataset_rng(20))
+    cert = d.split()[1]
+    pi_c = np.tile([1.0, 0.0], (m.n_states, 1))
+    lb = EnsembleLCB(False, 500).lower_bounds(pr, cert, d, pi_c, DELTAS, dataset_rng(21))
+    jc, jb = batched_values(_resampled_kernels(cert, pr, 500, dataset_rng(21)), pr,
+                            [pi_c, pr.pi_b])
+    z = jc - jb
+    np.testing.assert_allclose(lb, z.mean() - stats.norm.ppf(1 - DELTAS) * z.std(ddof=1),
+                               rtol=1e-12)
+
+
+def test_proposition_2_at_study_settings_through_the_certifier():
+    """Proposition 2 rerun at the study's M = 1,999 and delta = 0.05, end to end through the
+    certifier interface (candidate from the first half, posterior from all the data). Test MDPs
+    are drawn from the method's own Dirichlet(1) prior (a small development problem, not G4).
+    Lemma 1 makes the prior-averaged miss rate exactly k / (M + 1) = 0.05."""
+    from offcal.benchmark import candidate_policy
+
+    S, A, H, n, reps = 4, 2, 8, 12, 3000
+    R = np.zeros((S, A))
+    R[S - 1] = 1.0
+    rho0 = np.eye(S)[0]
+    pi_b = np.full((S, A), 0.5)
+    meth = DirichletPosterior()  # M = 1,999, alpha0 = 1
+    misses = 0
+    for r in range(reps):
+        rng = dataset_rng(2027, r)
+        mdp = FiniteMDP(rng.dirichlet(np.ones(S), size=(S, A)), R, rho0, 0.9, H)
+        pr = make_problem(mdp, pi_b)
+        d = sample_trajectories(mdp, pi_b, n, rng)
+        cand, cert = d.split()
+        pi_c = candidate_policy(pr, cand)
+        lb = meth.lower_bounds(pr, cert, d, pi_c, np.array([0.05]), rng)[0]
+        misses += lb > policy_value(mdp, pi_c) - policy_value(mdp, pi_b)
+    se = np.sqrt(0.05 * 0.95 / reps)
+    assert abs(misses / reps - 0.05) < 4 * se
