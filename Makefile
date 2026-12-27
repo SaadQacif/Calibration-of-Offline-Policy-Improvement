@@ -13,9 +13,9 @@ export MKL_NUM_THREADS := 1
 
 DEV := $(RAW)/dev_F1.csv $(RAW)/dev_F3.csv $(foreach e,0 1 2 3 4 5,$(RAW)/dev_F2_e$(e).csv)
 FIGS := docs/figures/calibration.svg docs/figures/miss_vs_coverage.svg docs/figures/t2_prediction.svg
-TABLES := results/dev_tables.md results/t2_score.md
+TABLES := results/dev_tables.md results/t2_score.md results/t2_diagnostics.md
 
-.PHONY: reproduce test study tables figures manifest check clean-raw
+.PHONY: reproduce test study tables figures paper manifest check clean-raw
 
 reproduce: test study tables figures check
 
@@ -40,8 +40,16 @@ results/dev_tables.md: $(DEV)
 results/t2_score.md: $(DEV)
 	$(PY) scripts/score_t2.py $(DEV) > $@
 
+results/t2_diagnostics.md: $(DEV)
+	$(PY) scripts/t2_diagnostics.py $(DEV) > $@
+
 figures: $(DEV)
 	$(PY) scripts/figures.py $(DEV)
+
+# the paper: number macros and tables from the raw results, then LaTeX
+paper: figures
+	$(PY) scripts/paper_tables.py
+	cd paper && latexmk -pdf -interaction=nonstopmode -quiet main.tex
 
 # rewrite the manifest from the current files (only after a run that is meant to be the record)
 manifest:

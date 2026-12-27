@@ -32,13 +32,21 @@ FAMILY_COLOUR = {"F1": "#1f77b4", "F2": "#2ca02c", "F3": "#d62728"}
 
 
 def setup():
-    plt.rcParams.update({"svg.hashsalt": "offcal", "font.size": 9, "axes.spines.top": False,
+    plt.rcParams.update({"svg.hashsalt": "offcal", "font.family": "DejaVu Sans",
+                         "font.size": 9, "axes.spines.top": False,
                          "axes.spines.right": False, "figure.dpi": 100})
 
 
+PAPER = Path("paper/figures")
+
+
 def save(fig, name):
+    """SVG for the docs and PDF for the paper, both without dates so reruns are identical."""
     OUT.mkdir(parents=True, exist_ok=True)
+    PAPER.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUT / name, metadata={"Date": None}, bbox_inches="tight")
+    fig.savefig(PAPER / name.replace(".svg", ".pdf"),
+                metadata={"CreationDate": None, "ModDate": None}, bbox_inches="tight")
     plt.close(fig)
 
 
