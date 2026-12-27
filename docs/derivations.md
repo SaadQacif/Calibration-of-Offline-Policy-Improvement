@@ -256,11 +256,194 @@ already exceed $`\delta = 0.05`$ after selection. With unequal means the exact r
 the bounds of (a) and (b) in every case tried, and choosing the action on a first part of the data
 and certifying it on a second gives exactly $`q`$, as Corollary 3 says.
 
+## 3. The ensemble bound: ensemble size, correlation, bias and spread
+
+This section is theory step T2 of the roadmap. It gives the miss rate of the ensemble bound
+(method 7) in closed form under a Gaussian model, isolates the part that comes from the ensemble
+having only $`K = 10`$ members, and states, before the development study is run, what the study
+should find.
+
+### 3.1 Result
+
+The method reports $`L = \bar Z - z_{1-\delta} S`$, where $`\bar Z`$ and $`S`$ are the mean and the
+sample standard deviation of the $`K`$ members' estimates of $`\Delta`$. Write
+$`A = \bar Z - \Delta`$ for the error of the ensemble mean, with mean $`\mu_A`$ and standard
+deviation $`\sigma_A`$ over datasets, and $`s^2`$ for the expected within-ensemble variance.
+
+**Proposition 4 (ensemble miss rate).** Suppose $`A \sim N(\mu_A, \sigma_A^2)`$ and
+$`(K - 1) S^2 / s^2 \sim \chi^2_{K-1}`$, independent of $`A`$. With the spread ratio
+$`\kappa = s / \sigma_A`$ and the standardised bias $`\lambda = \mu_A / \sigma_A`$,
+
+```math
+\mathrm{BMR} = \Pr\bigl(L > \Delta\bigr) = \Pr\bigl(T_{K-1, \lambda} > z_{1-\delta}\, \kappa\bigr),
+```
+
+where $`T_{K-1, \lambda}`$ has the noncentral $`t`$ distribution with $`K - 1`$ degrees of freedom
+and noncentrality $`\lambda`$. The rate increases with $`\lambda`$ and decreases with $`\kappa`$.
+
+*Proof.* $`L > \Delta`$ is the event $`A > z_{1-\delta} S`$, that is
+$`(A / \sigma_A) / (S / s) > z_{1-\delta}\, \kappa`$. The numerator is $`N(\lambda, 1)`$, the
+denominator is $`\sqrt{\chi^2_{K-1}/(K-1)}`$ and independent of it, so the ratio is
+$`T_{K-1,\lambda}`$. Monotonicity follows from the stochastic ordering of the noncentral $`t`$ in
+$`\lambda`$. $`\blacksquare`$
+
+**Corollary 4 (the cost of a finite ensemble).** Let the members be exact bootstrap replicates of a
+well-specified estimate: $`Z_k = \hat\Delta + \sigma \varepsilon_k`$ with
+$`\hat\Delta = \Delta + \sigma W`$ and $`W, \varepsilon_1, \dots, \varepsilon_K`$ independent
+standard normal. Then $`\sigma_A^2 = \sigma^2 (1 + 1/K)`$, $`s = \sigma`$, $`\lambda = 0`$ and
+
+```math
+\mathrm{BMR} = \Pr\Bigl(t_{K-1} > \frac{z_{1-\delta}}{\sqrt{1 + 1/K}}\Bigr) > \delta \quad \text{for every finite } K .
+```
+
+At $`K = 10`$ this is 0.027, 0.076, 0.126 and 0.222 at $`\delta = 0.01, 0.05, 0.10, 0.20`$. An
+ensemble of ten perfect bootstrap members therefore misses 7.6% of the time at a nominal 5%, for
+two reasons that do not depend on the MDP: the ensemble mean carries its own Monte Carlo error, and
+the normal quantile ignores that $`S`$ is estimated from ten values. The bound
+$`\bar Z - t_{K-1, 1-\delta} \sqrt{1 + 1/K}\, S`$ would remove both and has level exactly
+$`\delta`$ in this model; it is noted here as a remedy and is not part of the study.
+
+**Correlated members.** If the members' errors around $`\hat\Delta`$ have standard deviation
+$`\rho\sigma`$ and pairwise correlation $`r`$, the common part adds to the error of the mean while
+the within-ensemble spread shrinks, so
+
+```math
+\kappa = \frac{\rho \sqrt{1 - r}}{\sqrt{1 + \rho^2 \bigl(r + (1 - r)/K\bigr)}} .
+```
+
+With $`\rho = 1`$ and $`K = 10`$ the miss rate at $`\delta = 0.05`$ is 0.076, 0.187, 0.299 and 0.358
+at $`r = 0, 0.5, 0.8, 0.9`$, and tends to $`1/2`$ as $`r \to 1`$. Shared bootstrap targets make the
+members' errors strongly correlated, since every member backs up the same values, which is the
+mechanism this formula prices.
+
+**Coverage.** Low coverage acts through both parameters. When the certification split rarely or
+never visits pairs the candidate relies on, every resample has the same gap, so the bootstrap
+spread misses that uncertainty ($`\kappa`$ falls), and the maximum-likelihood model with
+self-loops for unvisited pairs is biased ($`\lambda \ne 0`$). Proposition 4 then says how much each
+contributes. The Gaussian model itself also fails when a cell mixes datasets that saw the
+relevant pairs with datasets that did not, because $`A`$ is then a mixture, not a normal variable.
+
+### 3.2 Checks
+
+`tests/test_theory.py` checks Proposition 4, Corollary 4 and the correlated form by simulation of
+the Gaussian model (400,000 draws each, within four standard errors), and checks the formula
+against method 7 itself on the two-step problem of `tests/test_certifiers.py` with
+$`\Delta = 0`$: with $`\kappa`$ and $`\lambda`$ measured from the method's own output over 3,000
+datasets, the predicted and observed miss rates agree within Monte Carlo error, $`\kappa`$ is
+within 0.03 of the calibrated value $`(1 + 1/K)^{-1/2} = 0.953`$, and the observed rate is above
+0.05. In a run of 6,000 datasets of 80 trajectories the method missed 0.080 against a predicted
+0.077; with 400 trajectories it missed 0.079 against 0.076.
+
+### 3.3 Prediction for the development study
+
+This prediction is written, and pushed, before the development study of roadmap step 10 is run. It
+was written after the development pilot of 2026-12-26 had been seen (`docs/pilot.md`): the per-cell
+miss rates of both ensemble variants on F1 and F3 at $`n = 50`$ and $`1{,}000`$ with 200 datasets
+per cell, the pooled rates (0.118 for independent and 0.429 for shared targets at
+$`\delta = 0.05`$), and the rate of 0.074 at $`\Delta = 0`$ on the two-step test problem. Those
+cells are therefore not used to score it. The prediction is scored on the development cells the
+pilot did not contain: every cell of F2, and the cells of F1 and F3 with $`n = 200`$ and
+$`n = 5{,}000`$, each with $`R = 1{,}000`$ datasets. No held-out family is involved.
+
+In each scored cell, $`\kappa`$ and $`\lambda`$ are measured from the independent-target ensemble's
+own output, as in the check above (the bound is linear in $`z_{1-\delta}`$, so the ensemble mean and
+standard deviation follow from the bounds the runner records at two values of $`\delta`$), and the share of datasets whose certification split misses at
+least one pair with positive occupancy under the candidate is recorded. Four statements are made.
+
+First, in every scored cell where the bootstrap is accurate, meaning a measured $`\kappa`$ within
+$`[0.90, 1.00]`$ and $`|\lambda| \le 0.1`$, the independent ensemble's miss rate at
+$`\delta = 0.05`$ has a Wilson interval that contains 0.0756, and pooled over those cells its
+calibration curve contains 0.027, 0.076, 0.126 and 0.222 at the four values of $`\delta`$. This is
+the part of the miss rate that comes from the ensemble size alone.
+
+Second, in every scored cell where the certification split misses part of the candidate's support
+in at most 10% of datasets, the observed miss rate lies within 0.02 of Proposition 4 evaluated at
+the cell's measured $`\kappa`$ and $`\lambda`$. Where that share is above 10%, the observed rate is
+expected to exceed the formula, because $`A`$ is then a mixture.
+
+Third, within each family and each $`n`$, the miss rate does not decrease as $`C^*`$ grows by more
+than the sum of the two Wilson half-widths of adjacent values of $`\varepsilon`$.
+
+Fourth, the shared-target variant misses more often than the independent one in at least 90% of
+scored cells, and its measured $`\kappa`$ is below that of the independent variant in every scored
+cell.
+
+Each statement is reported as holding or not, cell by cell, with no adjustment after the fact. A
+statement that fails is reported as failed.
+
+## 4. The posterior bound under a misspecified prior
+
+This section is theory step T3 of the roadmap: a bound on the miss rate of the posterior method
+(method 6) when the MDPs are drawn from a prior $`\Pi'`$ other than the prior $`\Pi`$ it assumes.
+
+### 4.1 Result
+
+Given a dataset $`D`$, let $`F_D`$ and $`F'_D`$ be the distribution functions of
+$`\Delta(\theta, D)`$ when $`\theta`$ is drawn from the assumed posterior $`\Pi(\cdot \mid D)`$ and
+from the true posterior $`\Pi'(\cdot \mid D)`$, and let
+
+```math
+d^{+}(D) = \sup_x \bigl(F'_D(x^-) - F_D(x^-)\bigr)_+
+```
+
+be the one-sided Kolmogorov distance between them.
+
+**Proposition 5 (misspecified prior).** If $`\theta \sim \Pi'`$, the data are generated from
+$`\theta`$ as in (A2), and the method draws $`\theta_1, \dots, \theta_M`$ from $`\Pi(\cdot \mid D)`$
+and reports $`\hat L = Z_{(k)}`$ as in Proposition 2, then
+
+```math
+\mathrm{BMR}_{\Pi'} \le \frac{k}{M + 1} + \mathbb{E}_{\Pi'}\bigl[d^{+}(D)\bigr].
+```
+
+*Proof.* Given $`D`$, the true $`\theta`$ has law $`\Pi'(\cdot \mid D)`$ and is independent of the
+draws, so $`Z_0 = \Delta(\theta, D)`$ has distribution function $`F'_D`$ and is independent of
+$`Z_{(k)}`$. Hence
+$`\Pr(Z_0 < Z_{(k)} \mid D) = \mathbb{E}[F'_D(Z_{(k)}^-) \mid D] \le \mathbb{E}[F_D(Z_{(k)}^-) \mid D] + d^{+}(D)`$.
+The first term is $`\Pr(\tilde Z_0 < Z_{(k)} \mid D)`$ for $`\tilde Z_0`$ drawn from $`F_D`$
+independently of the draws, which is at most $`k / (M + 1)`$ by Lemma 1, since $`\tilde Z_0`$ and
+the draws are exchangeable. Taking expectations over $`D`$ under $`\Pi'`$ gives the result.
+$`\blacksquare`$
+
+The extra term is zero when the two posteriors give $`\Delta`$ the same law, and it shrinks as the
+data overwhelm the prior on the rows of the kernel that $`\Delta`$ depends on. It is a property of
+the posteriors alone, so it can be estimated from posterior draws without knowing the true MDP.
+
+### 4.2 Check and what it predicts for H2
+
+`tests/test_theory.py` checks Proposition 5 by simulation in the setting of §1.5 ($`S = 3`$,
+$`A = 2`$, $`H = 3`$, $`n = 4`$, $`M = 39`$, $`\delta = 0.1`$) with true transitions drawn with
+concentration 10 while the method assumes 1. The distance $`d^+`$ is estimated from 1,000 draws of
+each posterior, which biases it upwards and can only loosen the check. A wider run (1,500
+datasets, 2,000 draws of each posterior, or 1,000 datasets at $`n = 400`$) gave:
+
+| true concentration | $`n`$ | miss rate | bound of Proposition 5 |
+|---|---|---|---|
+| 1 (matched) | 4 | 0.103 | 0.119 |
+| 10 | 4 | 0.159 | 0.542 |
+| 10 | 40 | 0.261 | 0.463 |
+| 10 | 400 | 0.174 | 0.266 |
+| 0.1 | 4 | 0.036 | 0.175 |
+| 0.1 | 40 | 0.033 | 0.179 |
+| 0.1 | 400 | 0.049 | 0.141 |
+
+The bound holds in every case. In the matched row its extra term, 0.019, is pure estimation bias,
+since the true distance is zero there. A true prior more concentrated than the assumed one
+(concentration 10, transitions close to uniform) makes the posterior bound over-confident, by up to
+2.6 times its level here, and the effect fades only slowly with $`n`$, because rows the data rarely
+reach keep the prior's influence. A true prior less concentrated than the assumed one
+(concentration 0.1) makes it conservative. For H2 this predicts that G4's misspecified arm with
+concentration 10 is the one at risk of failing the $`2\delta`$ threshold and the arm with
+concentration 0.1 is not; G4 differs from this small MDP in size, density and horizon, so the
+direction is predicted and the size is not.
+
 ## Change log
 
 On 2026-12-20, Propositions 1 and 2 were written with proofs. Later the same day the assumptions
 were stated, the rank lemma gained its treatment of ties and its equality case, and Corollary 1
 (the posterior must condition on the candidate split too), the sharpness remark, the choice
 $`M = 1{,}999`$ and the numerical check were added. On 2026-12-27 the check at the study's
-settings was added, the document was set in GitHub's mathematics syntax, and section 2 (selection
-bias: Proposition 3 and Corollary 3, with an exact check by enumeration) was added.
+settings was added, the document was set in GitHub's mathematics syntax, and sections 2 (selection
+bias: Proposition 3 and Corollary 3, with an exact check by enumeration), 3 (the ensemble bound:
+Proposition 4, Corollary 4 and the prediction for the development study) and 4 (the misspecified
+prior: Proposition 5) were added.

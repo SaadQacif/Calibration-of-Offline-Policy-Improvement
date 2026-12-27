@@ -32,8 +32,8 @@ design. Theory steps (T) run alongside the code once their inputs exist.
 | Step | Result | Done when |
 |---|---|---|
 | T1 | Selection bias: the FIR of a pointwise-valid bound applied to a candidate chosen on the same data, exactly in the tabular case, with a lower bound that grows with the number of near-optimal candidates | Proof in `docs/derivations.md`, checked against exact enumeration. Done 2026-12-27: Proposition 3 and Corollary 3 (`docs/derivations.md` §2), checked exactly in `tests/test_selection.py` |
-| T2 | Ensemble LCB: how FIR scales with coverage C* and with the correlation of ensemble errors | Prediction written down before the development study, compared with it afterwards |
-| T3 | Posterior bound under a misspecified prior: a bound on FIR when the true transition concentration differs from the assumed one | Proof, compared with H2's misspecification arm |
+| T2 | Ensemble LCB: how FIR scales with coverage C* and with the correlation of ensemble errors | Prediction written down before the development study, compared with it afterwards. Prediction pushed 2026-12-27 (`docs/derivations.md` §3, Proposition 4), before any development-study run |
+| T3 | Posterior bound under a misspecified prior: a bound on FIR when the true transition concentration differs from the assumed one | Proof, compared with H2's misspecification arm. Done 2026-12-27: Proposition 5 (`docs/derivations.md` §4), checked by simulation; the comparison with H2 follows the held-out run |
 
 ## After the freeze
 
