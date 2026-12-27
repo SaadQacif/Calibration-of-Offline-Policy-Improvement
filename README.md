@@ -23,6 +23,7 @@ methods, the rate of false improvement claims as a function of data coverage and
 | `tests/` | Exact values checked against rational arithmetic, brute force, an independent solver and simulation; formal goodness-of-fit tests for the sampler; a simulation check of the main proposition |
 | `scripts/` | Reproduces the numbers quoted in the preregistration and in `docs/benchmarks.md` |
 | `docs/anchors.md` | Each method checked against its published source |
+| `docs/hyperparameters.md` | The preregistered hyperparameter search on the development families |
 | `docs/pilot.md` | Development-family pilot (exploratory): design check and bound-miss rates of the methods built so far |
 | `docs/ROADMAP.md` | Planned increments, in order; the end product is a benchmark article |
 
