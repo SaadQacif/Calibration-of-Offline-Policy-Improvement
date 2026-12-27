@@ -127,3 +127,17 @@ def test_a_bound_equal_to_the_truth_is_not_a_miss():
             dict(base, delta_true=0.5, **{"lb_0.05": 0.5 + 1e-12})]
     (s,) = summarise(rows)
     assert s["bmr"] == 0.5
+
+
+def test_datasets_in_different_cells_are_independent_draws():
+    """Seeds include eps, n and the replicate (preregistration §7.3): the dataset at n = 200 is
+    not the one at n = 50 extended, and the same replicate in another eps cell is a new draw."""
+    from offcal.runner import dataset
+
+    small = dataset("F3", 2, 0.5, 0, 50, 0, 200)
+    big = dataset("F3", 2, 0.5, 1, 200, 0, 200)
+    other_eps = dataset("F3", 3, 0.75, 0, 50, 0, 200)
+    again = dataset("F3", 2, 0.5, 0, 50, 0, 200)
+    assert np.array_equal(small.states, again.states)
+    assert not np.array_equal(big.states[:50], small.states)
+    assert not np.array_equal(other_eps.states, small.states)

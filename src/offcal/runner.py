@@ -19,7 +19,7 @@ from scipy import stats
 
 from .benchmark import candidate_policy, make_problem
 from .coverage import behaviour_policy, optimal_policy, reference_policy
-from .data import dataset_rng, sample_trajectories
+from .data import Trajectories, dataset_rng, sample_trajectories
 from .exact import (
     concentrability,
     infinite_horizon_values,
@@ -79,6 +79,17 @@ def _facts(mdp: FiniteMDP) -> _MDPFacts:
     return _FACTS[key]
 
 
+def dataset(family: str, eps_index: int, eps: float, n_index: int, n: int, replicate: int,
+            reps: int) -> Trajectories:
+    """The dataset of one replicate of one cell. Its seed is built from the family, the index of
+    eps, the index of n and the replicate (preregistration §7.3), so datasets in different cells
+    are independent and a larger n is a fresh draw, not an extension of a smaller one."""
+    mdp, _ = family_mdp(family, replicate, reps)
+    pi_b = behaviour_policy(_facts(mdp).pi_ref, mdp, eps)
+    return sample_trajectories(mdp, pi_b, n, dataset_rng(DATA_ROOT, FAMILY_IDS[family],
+                                                         eps_index, n_index, replicate))
+
+
 def run_dataset(family: str, eps_index: int, eps: float, n_index: int, n: int, replicate: int,
                 reps: int, methods: list, deltas: Iterable[float] = DELTAS) -> list[dict]:
     """All methods on one dataset; one row per method.
@@ -93,8 +104,7 @@ def run_dataset(family: str, eps_index: int, eps: float, n_index: int, n: int, r
     facts = _facts(mdp)
     pi_b = behaviour_policy(facts.pi_ref, mdp, eps)
     fid = FAMILY_IDS[family]
-    data = sample_trajectories(mdp, pi_b, n, dataset_rng(DATA_ROOT, fid, eps_index, n_index,
-                                                         replicate))
+    data = dataset(family, eps_index, eps, n_index, n, replicate, reps)
     cand, cert = data.split(0.5)
     problem = make_problem(mdp, pi_b)
     pi_c = candidate_policy(problem, cand)
