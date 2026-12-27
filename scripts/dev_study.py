@@ -1,5 +1,8 @@
-"""Development study (roadmap step 10) on F1 to F3 only: every method, every eps and n of the
-grid, R = 1,000 datasets per cell. No held-out family can be run (the runner refuses them).
+"""Development study (roadmap step 10) on F1 to F3, and on the linear family L1 (preregistration
+§5a): every method, every eps and n of the grid, R = 1,000 datasets per cell. On L1 the
+fitted-Q method 13 and the uniform robust certificate (method 11) are added after the others, so
+every other method keeps its position and its random stream. No held-out family can be run (the
+runner refuses them).
 
 Writes one CSV row per (dataset, method) to --out (results/raw/, not committed).
 
@@ -20,20 +23,26 @@ N_GRID = (50, 200, 1000, 5000)
 N_WEDGE = 5.0  # chosen by the protocol of preregistration §7.2 (docs/hyperparameters.md)
 
 
-def methods():
-    return track_a_methods() + [SPIBB(n_wedge=N_WEDGE)]
+def methods(family="F1"):
+    base = track_a_methods() + [SPIBB(n_wedge=N_WEDGE)]
+    if family == "L1":
+        from offcal.constructive import UniformRobustCertificate
+        from offcal.linear import BootstrapFQE
+
+        base += [BootstrapFQE(), UniformRobustCertificate()]
+    return base
 
 
 def _job(args):
     from offcal.runner import run_dataset
 
     family, e, j, reps, r = args
-    return run_dataset(family, e, EPS_GRID[e], j, N_GRID[j], r, reps, methods())
+    return run_dataset(family, e, EPS_GRID[e], j, N_GRID[j], r, reps, methods(family))
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--family", required=True, choices=["F1", "F2", "F3"])
+    ap.add_argument("--family", required=True, choices=["F1", "F2", "F3", "L1"])
     ap.add_argument("--reps", type=int, default=1000)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--eps-index", type=int, nargs="+", default=list(range(len(EPS_GRID))),

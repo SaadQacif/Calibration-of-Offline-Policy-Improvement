@@ -32,7 +32,7 @@ from .mdp import FiniteMDP
 
 DELTAS = (0.01, 0.05, 0.10, 0.20)
 DRAWS = 50  # MDP draws per cell for random families (preregistration §3)
-FAMILY_IDS = {"F1": 1, "F2": 2, "F3": 3}
+FAMILY_IDS = {"F1": 1, "F2": 2, "F3": 3, "L1": 4}
 DATA_ROOT, METHOD_ROOT = 20261218, 20261219  # seed roots for data and for method randomness
 Z = stats.norm.ppf(0.975)
 TIME_LIMIT = 60.0  # seconds per method and dataset (preregistration §8)
@@ -45,14 +45,26 @@ def family_mdp(family: str, replicate: int, reps: int) -> tuple[FiniteMDP, int]:
         per_draw = max(reps // DRAWS, 1)
         draw = replicate // per_draw
         return _f1(draw), draw
+    if family == "L1":  # linear MDPs, 50 draws like F1 (preregistration §5a)
+        per_draw = max(reps // DRAWS, 1)
+        draw = replicate // per_draw
+        return _l1(draw), draw
     if family in ("F2", "F3"):
         return _fixed(family), 0
-    raise ValueError(f"unknown or held-out family {family!r}: the runner serves F1 to F3 only")
+    raise ValueError(f"unknown or held-out family {family!r}: the runner serves F1 to F3 and "
+                     "L1 only")
 
 
 @cache
 def _f1(draw: int) -> FiniteMDP:
     return f1(draw)
+
+
+@cache
+def _l1(draw: int) -> FiniteMDP:
+    from .linear import l1
+
+    return l1(draw)
 
 
 @cache

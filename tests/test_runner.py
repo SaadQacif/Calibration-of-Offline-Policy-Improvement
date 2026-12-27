@@ -5,7 +5,7 @@ import pytest
 from scipy import stats
 
 from offcal.certifiers import HCOPEStudentT, WISBootstrap
-from offcal.runner import family_mdp, run_dataset, summarise, wilson
+from offcal.runner import dataset, family_mdp, run_dataset, summarise, wilson
 
 
 def test_rows_are_reproducible_and_carry_the_truth():
@@ -148,3 +148,12 @@ def test_rows_record_whether_the_certification_split_missed_the_candidates_suppo
     many = run_dataset("F3", 0, 0.0, 3, 5000, 0, 200, [HCOPEStudentT()])[0]
     assert isinstance(few["cert_misses_support"], bool)
     assert many["cert_misses_support"] is False
+
+
+def test_runner_serves_l1_with_fifty_draws_and_its_own_seeds():
+    m0, d0 = family_mdp("L1", 0, 1000)
+    m1, d1 = family_mdp("L1", 999, 1000)
+    assert (d0, d1) == (0, 49) and m0.features.shape == (60, 4, 6)
+    a = dataset("L1", 2, 0.5, 1, 200, 3, 1000)
+    b = dataset("F1", 2, 0.5, 1, 200, 3, 1000)
+    assert a.states.shape == b.states.shape and not np.array_equal(a.states, b.states)

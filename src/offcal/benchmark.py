@@ -19,7 +19,9 @@ What is treated as known, and why:
   of the true MDP is not given: R(s, a) = c(s, a) + sum_s' P(s' | s, a) u(s') carries information
   about P, so handing it to a method would leak the true dynamics;
 * the range of one step's reward and so of one trajectory's return, which concentration bounds
-  need (an a-priori bound, the usual assumption of these methods).
+  need (an a-priori bound, the usual assumption of these methods);
+* for the linear family L1 only, the feature map phi(s, a) (not the next-state factors or the
+  reward weights), which function-approximation methods use.
 """
 
 from __future__ import annotations
@@ -51,6 +53,8 @@ class Problem:
 
     reward_lo: float  # smallest possible one-step reward
     reward_hi: float  # largest possible one-step reward
+    # feature map phi(s, a), shape (S, A, d), for families that give one (L1); None otherwise
+    features: np.ndarray | None = None
 
     @property
     def return_width(self) -> float:
@@ -94,7 +98,7 @@ def make_problem(mdp: TabularMDP, pi_b: np.ndarray) -> Problem:
     c = np.asarray(mdp.R) if u is None else np.asarray(mdp.R) - mdp.expect(u)
     return Problem(mdp.n_states, mdp.n_actions, c, None if u is None else np.asarray(u),
                    np.asarray(mdp.rho0), mdp.gamma, mdp.horizon, np.asarray(mdp.valid), pi_b,
-                   r_lo * mass, r_hi * mass, r_lo, r_hi)
+                   r_lo * mass, r_hi * mass, r_lo, r_hi, getattr(mdp, "features", None))
 
 
 def empirical_mdp(problem: Problem, counts: np.ndarray) -> FiniteMDP:
