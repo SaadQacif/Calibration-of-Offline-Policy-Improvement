@@ -249,9 +249,83 @@ class EnsembleLCB:
         return d.mean() - stats.norm.ppf(1.0 - np.asarray(deltas)) * d.std(ddof=1)
 
 
+
+
+
+# ---- method 10: robust-model bound ----
+
+
+def l1_worst_expectation(p_hat: np.ndarray, radius: np.ndarray, w: np.ndarray) -> np.ndarray:
+    """min_p p . w over {p in the simplex: ||p - p_hat||_1 <= radius}, for each row of p_hat
+    (shape (..., S)); radius has shape p_hat.shape[:-1]. The minimiser moves up to radius / 2 of
+    mass from the states with the largest w to the state with the smallest (Iyengar, 2005;
+    Petrik, Ghavamzadeh and Chow, 2016)."""
+    order = np.argsort(w)
+    k = order[0]
+    p = p_hat[..., order]
+    ws = w[order]
+    eps = np.minimum(radius / 2.0, 1.0 - p[..., 0])
+    # take eps from the top of the order, never from the first state
+    rest = p[..., 1:][..., ::-1]
+    above = np.cumsum(rest, axis=-1) - rest
+    take = np.clip(eps[..., None] - above, 0.0, rest)
+    value = (p * ws).sum(axis=-1) + eps * w[k] - (take * ws[1:][::-1]).sum(axis=-1)
+    return value
+
+
+def weissman_radius(counts_sa: np.ndarray, n_states: int, n_actions: int, delta: float,
+                    max_count: int) -> np.ndarray:
+    """L1 radius such that, with probability at least 1 - delta, every pair's empirical next-state
+    distribution is within it of the true one, whatever its count (Weissman et al., 2003, with a
+    union bound over pairs, over the 2^S events of the inequality and over the max_count possible
+    counts). Unvisited pairs get radius 2, the whole simplex."""
+    log = (np.log(n_states * n_actions * max(max_count, 1) / delta) + n_states * np.log(2.0))
+    with np.errstate(divide="ignore"):
+        r = np.sqrt(2.0 * log / counts_sa)
+    return np.where(counts_sa > 0, np.minimum(r, 2.0), 2.0)
+
+
+@dataclass(frozen=True)
+class RobustModelBound:
+    """Method 10: worst-case value of pi_c minus best-case value of pi_b over an L1 confidence set
+    around the maximum-likelihood kernel, by H-step robust backward induction.
+
+    On the event that the true kernel lies in the set (probability at least 1 - delta), the
+    robust values bracket the true J of every policy at once, so the bound holds even though the
+    candidate depends on the data; this is why it may use the whole dataset. Exact validity, no
+    asymptotics; expected to be conservative.
+    """
+
+    name: str = "robust_model"
+
+    def lower_bounds(self, problem: Problem, cert: Trajectories, data: Trajectories,
+                     pi_c: np.ndarray, deltas: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        S, A = problem.n_states, problem.n_actions
+        counts = transition_counts(data, S, A).astype(np.float64)
+        n_sa = counts.sum(axis=2)
+        p_hat = kernels_from_counts(counts[None], S, A)[0]
+        u = problem.entry_reward if problem.entry_reward is not None else np.zeros(S)
+        out = np.empty(len(deltas))
+        for i, d in enumerate(map(float, deltas)):
+            radius = weissman_radius(n_sa, S, A, d, int(n_sa.sum()))
+            lo = self._robust_value(problem, p_hat, radius, u, pi_c, pessimistic=True)
+            hi = self._robust_value(problem, p_hat, radius, u, problem.pi_b, pessimistic=False)
+            out[i] = lo - hi
+        return out
+
+    @staticmethod
+    def _robust_value(problem, p_hat, radius, u, pi, pessimistic):
+        v = np.zeros(problem.n_states)
+        sign = 1.0 if pessimistic else -1.0
+        for _ in range(problem.horizon):
+            w = u + problem.gamma * v
+            q = problem.pair_reward + sign * l1_worst_expectation(p_hat, radius, sign * w)
+            v = (pi * q).sum(axis=1)
+        return float(problem.rho0 @ v)
+
+
 def track_a_methods() -> list:
-    """The Track A methods implemented so far, in preregistration order."""
+    """The Track A methods, in preregistration order."""
     return [HCOPEStudentT(), HCOPEBernstein(), WISBootstrap(), ModelBootstrap(),
             DirichletPosterior(), EnsembleLCB(shared_target=True),
-            EnsembleLCB(shared_target=False)]
-
+            EnsembleLCB(shared_target=False), RobustModelBound()]

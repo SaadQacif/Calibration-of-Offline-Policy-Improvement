@@ -106,9 +106,11 @@ def test_methods_certify_a_clear_improvement():
     pi_c = np.tile([0.0, 1.0], (3, 1))
     pr = make_problem(m, pi_b)
     d = sample_trajectories(m, pi_b, 400, dataset_rng(7))
-    cert = d.split()[1]
+    big = sample_trajectories(m, pi_b, 4000, dataset_rng(7))
     for method in track_a_methods():
-        lb = method.lower_bounds(pr, cert, d, pi_c, DELTAS, dataset_rng(8))
+        # the robust bound is exact but conservative: it needs ten times the data here
+        data = big if method.name == "robust_model" else d
+        lb = method.lower_bounds(pr, data.split()[1], data, pi_c, DELTAS, dataset_rng(8))
         assert lb.shape == (4,)
         assert lb[1] > 0, method.name
         assert np.all(np.diff(lb) >= -1e-12), method.name  # larger delta, higher bound
