@@ -62,16 +62,6 @@ def test_candidate_never_picks_an_untried_action_when_a_tried_one_exists():
     np.testing.assert_allclose(pi_c[5], [0.5, 0.5])  # nothing tried: tie split uniformly
 
 
-def test_candidate_rejects_undiscounted_problems():
-    from offcal.mdp import FiniteMDP
-
-    base = f3()
-    m = FiniteMDP(base.P, base.R, base.rho0, 1.0, 10)
-    pr = make_problem(m, uniform_policy(m))
-    with pytest.raises(ValueError, match="gamma < 1"):
-        candidate_policy(pr, None)
-
-
 def test_problem_reward_function_does_not_reveal_the_dynamics():
     """Two gridworlds that differ only in their slip probability have different expected
     rewards R (a slip can land on a trap) but give methods the same reward function."""
@@ -98,3 +88,23 @@ def test_model_values_with_entry_rewards_match_exact_values():
     d = sample_trajectories(m, uniform_policy(m), 3000, dataset_rng(5))
     pi_c = candidate_policy(pr, d)
     assert policy_value(m, pi_c) == pytest.approx(policy_value(m, optimal_policy(m)), rel=1e-2)
+
+
+def test_candidate_rule_with_gamma_one_uses_h_steps_to_go():
+    """With gamma = 1 (as in G1) the candidate is greedy for the values with H steps to go in the
+    maximum-likelihood model; with plenty of data that is the finite-horizon optimum."""
+    from offcal.benchmark import candidate_policy
+    from offcal.data import dataset_rng, sample_trajectories
+    from offcal.exact import greedy_policy, optimal_q_finite, policy_value
+    from offcal.families import f3
+    from offcal.mdp import FiniteMDP, uniform_policy
+
+    m0 = f3()
+    m = FiniteMDP(m0.P, m0.R, m0.rho0, 1.0, 9)
+    pi_b = uniform_policy(m)
+    pr = make_problem(m, pi_b)
+    pi_c = candidate_policy(pr, sample_trajectories(m, pi_b, 20000, dataset_rng(3)))
+    best = policy_value(m, greedy_policy(m, optimal_q_finite(m)))
+    assert np.isclose(policy_value(m, pi_c), best, atol=1e-6)
+    few = candidate_policy(pr, sample_trajectories(m, pi_b, 2, dataset_rng(4)))
+    assert np.allclose(few.sum(axis=1), 1.0)

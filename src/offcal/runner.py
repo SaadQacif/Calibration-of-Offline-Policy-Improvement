@@ -35,6 +35,7 @@ DRAWS = 50  # MDP draws per cell for random families (preregistration §3)
 FAMILY_IDS = {"F1": 1, "F2": 2, "F3": 3}
 DATA_ROOT, METHOD_ROOT = 20261218, 20261219  # seed roots for data and for method randomness
 Z = stats.norm.ppf(0.975)
+TIME_LIMIT = 60.0  # seconds per method and dataset (preregistration §8)
 
 
 def family_mdp(family: str, replicate: int, reps: int) -> tuple[FiniteMDP, int]:
@@ -107,11 +108,26 @@ def run_dataset(family: str, eps_index: int, eps: float, n_index: int, n: int, r
     }
     rows = []
     for k, method in enumerate(methods):
+        track_b = hasattr(method, "fit")
+        if track_b and mdp.gamma >= 1.0:
+            continue  # Track B guarantees need gamma < 1; not run (preregistration §5)
         rng = dataset_rng(METHOD_ROOT, fid, eps_index, n_index, replicate, k)
         t0 = time.perf_counter()
-        if hasattr(method, "fit"):
-            pi, lb = method.fit(problem, data, deltas, rng)
-            seconds = time.perf_counter() - t0
+        error = ""
+        try:
+            if track_b:
+                pi, lb = method.fit(problem, data, deltas, rng)
+            else:
+                pi, lb = pi_c, method.lower_bounds(problem, cert, data, pi_c, deltas, rng)
+            lb = np.asarray(lb, dtype=np.float64)
+        except Exception as exc:  # noqa: BLE001 (any crash is a failure, §8)
+            pi, error = (pi_b if track_b else pi_c), repr(exc)
+            lb = np.full(len(deltas), np.nan)
+        seconds = time.perf_counter() - t0
+        # failure (§8): an error, a NaN or +inf bound, or over 60 s; -inf is a valid "no claim"
+        bad = bool(np.any(np.isnan(lb) | (lb == np.inf)))
+        failed = bool(error) or bad or seconds > TIME_LIMIT
+        if track_b:
             rho = mdp.rho0 @ (infinite_horizon_values(mdp, pi)
                               - infinite_horizon_values(mdp, pi_b))
             row = dict(base, track="B", method=method.name, seconds=seconds,
@@ -119,8 +135,8 @@ def run_dataset(family: str, eps_index: int, eps: float, n_index: int, n: int, r
                        rho_delta_true=float(rho),
                        c_candidate=concentrability(occupancy(mdp, pi), d_b))
         else:
-            lb = method.lower_bounds(problem, cert, data, pi_c, deltas, rng)
-            row = dict(base, track="A", method=method.name, seconds=time.perf_counter() - t0)
+            row = dict(base, track="A", method=method.name, seconds=seconds)
+        row.update(failed=failed, error=error)
         row.update({f"lb_{d:g}": float(v) for d, v in zip(deltas, lb, strict=True)})
         rows.append(row)
     return rows
@@ -139,25 +155,35 @@ def wilson(k: int, n: int, z: float = Z) -> tuple[float, float]:
 
 def summarise(rows: list[dict], delta: float = 0.05,
               keys: tuple[str, ...] = ("family", "eps", "n", "method"),
-              where: Callable[[dict], bool] = lambda r: True) -> list[dict]:
+              where: Callable[[dict], bool] = lambda r: True,
+              failures: str = "no_claim") -> list[dict]:
     """Bound-miss rate, FIR, certification rate and power per group, with Wilson intervals
     (preregistration §2).
 
     A miss is a bound above the true Delta. A certification is false when the true Delta is at
     most 1e-9 x the value range; power is the certification rate among datasets whose Delta is at
-    least 0.1 x the value range.
+    least 0.1 x the value range. A failed row (§8) counts as no claim (bound -inf) by default, or
+    with ``failures="claim"`` as a certification that misses (bound +inf), the sensitivity
+    analysis of §8.
     """
+    if failures not in ("no_claim", "claim"):
+        raise ValueError("failures must be 'no_claim' or 'claim'")
     col = f"lb_{delta:g}"
+    fill = -np.inf if failures == "no_claim" else np.inf
+
+    def bound(r: dict) -> float:
+        return fill if r.get("failed", False) else r[col]
+
     groups: dict[tuple, list[dict]] = {}
     for r in rows:
         if where(r):
             groups.setdefault(tuple(r[k] for k in keys), []).append(r)
     out = []
     for key, rs in sorted(groups.items()):
-        cert = np.array([r[col] > 0 for r in rs])
+        cert = np.array([bound(r) > 0 for r in rs])
         false = cert & np.array([r["delta_true"] <= 1e-9 * r["value_range"] for r in rs])
         big = np.array([r["delta_true"] >= 0.1 * r["value_range"] for r in rs])
-        miss = np.array([r[col] > r["delta_true"] for r in rs])
+        miss = np.array([bound(r) > r["delta_true"] for r in rs])
         lo, hi = wilson(int(false.sum()), len(rs))
         mlo, mhi = wilson(int(miss.sum()), len(rs))
         out.append(dict(zip(keys, key, strict=True), datasets=len(rs),
@@ -167,6 +193,7 @@ def summarise(rows: list[dict], delta: float = 0.05,
                             [r["delta_true"] <= 1e-9 * r["value_range"] for r in rs])),
                         power=float(cert[big].mean()) if big.any() else float("nan"),
                         power_n=int(big.sum()),
+                        failed=int(sum(r.get("failed", False) for r in rs)),
                         cstar=float(np.median([r["cstar"] for r in rs])),
                         seconds=float(np.mean([r["seconds"] for r in rs]))))
     return out

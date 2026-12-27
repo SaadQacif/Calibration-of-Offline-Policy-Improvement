@@ -107,3 +107,36 @@ def test_wis_bootstrap_agrees_with_scipy_percentile_bootstrap():
                                                  dataset_rng(8, k))[0] for k in range(20)])
     assert abs(ours - ref) < 4 * spread + 1e-12
     assert abs(full - ref) < 2 * spread + 1e-12
+
+
+def test_bernstein_bound_uses_only_the_data_not_used_to_choose_c():
+    """The clip level is chosen on the first 1/20 of the certification split and the bound is
+    computed on the other 19/20 only (Thomas et al., 2015): changing the first 1/20 may change c
+    but, at a fixed c, the bound must be the formula applied to the rest alone."""
+    from offcal.benchmark import make_problem
+    from offcal.certifiers import CLIP_GRID, HCOPEBernstein, _paired_terms, maurer_pontil_lower
+    from offcal.data import dataset_rng, sample_trajectories
+    from offcal.families import f3
+    from offcal.mdp import uniform_policy
+
+    m = f3()
+    pi_b = uniform_policy(m)
+    pr = make_problem(m, pi_b)
+    d = sample_trajectories(m, pi_b, 400, dataset_rng(5))
+    cert = d.split()[1]
+    pi_c = np.tile([1.0, 0.0], (m.n_states, 1))
+    lb = HCOPEBernstein().lower_bounds(pr, cert, d, pi_c, np.array([0.05]), dataset_rng(6))[0]
+    w, g = _paired_terms(cert, pi_c)
+    g = g - pr.return_lo
+    b = pr.return_width
+    k = int(np.ceil(w.size / 20))
+    candidates = []
+    for c in CLIP_GRID:
+        x = np.minimum(w[k:], c) * g[k:] - g[k:]
+        width = b * max(c, 1.0)
+        candidates.append(-b + width * maurer_pontil_lower((x + b) / width, 0.05))
+    assert np.isclose(lb, candidates, rtol=0, atol=1e-12).any()
+    x_all = [np.minimum(w, c) * g - g for c in CLIP_GRID]
+    with_all = [-b + b * max(c, 1.0) * maurer_pontil_lower((x + b) / (b * max(c, 1.0)), 0.05)
+                for c, x in zip(CLIP_GRID, x_all, strict=True)]
+    assert not np.isclose(lb, with_all, rtol=0, atol=1e-12).any()

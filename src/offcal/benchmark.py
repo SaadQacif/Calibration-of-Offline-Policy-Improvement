@@ -121,18 +121,24 @@ def candidate_policy(problem: Problem, data: Trajectories, tol: float = 1e-12) -
     The optimal stationary policy of the maximum-likelihood MDP estimated from ``data``. A valid
     (s, a) pair that was never tried gets the value r_min / (1 - gamma), with r_min the smallest
     possible one-step reward, so it is chosen only where no tried action exists; ties are split
-    uniformly. Needs gamma < 1.
+    uniformly. With gamma = 1 (G1, whose games end within H moves) the optimal values are those
+    with H steps to go, found by H steps of backward induction, and an untried pair gets
+    H r_min, below any H-step return of a tried action.
     """
-    if problem.gamma >= 1.0:
-        raise ValueError("the candidate rule needs gamma < 1")
     counts = transition_counts(data, problem.n_states, problem.n_actions).astype(np.float64)
     tried = counts.sum(axis=2) > 0
     totals = counts.sum(axis=2, keepdims=True)
     P = np.divide(counts, totals, out=np.zeros_like(counts), where=totals > 0)
-    floor = problem.reward_lo / (1.0 - problem.gamma)
     R_hat = problem.expected_reward(P)
-    stop = tol * (1.0 - problem.gamma) / (2.0 * problem.gamma)
     v = np.zeros(problem.n_states)
+    if problem.gamma >= 1.0:
+        floor = problem.horizon * problem.reward_lo
+        for _ in range(problem.horizon):
+            q = np.where(tried, R_hat + P @ v, floor)
+            v = np.where(problem.valid, q, -np.inf).max(axis=1)
+        return _greedy(problem, q)  # q holds the values with H steps to go
+    floor = problem.reward_lo / (1.0 - problem.gamma)
+    stop = tol * (1.0 - problem.gamma) / (2.0 * problem.gamma)
     for _ in range(1_000_000):
         q = np.where(tried, R_hat + problem.gamma * (P @ v), floor)
         v_new = np.where(problem.valid, q, -np.inf).max(axis=1)
@@ -141,8 +147,12 @@ def candidate_policy(problem: Problem, data: Trajectories, tol: float = 1e-12) -
         v = v_new
     else:  # pragma: no cover - value iteration on a contraction always converges
         raise RuntimeError("value iteration did not converge")
-    q = np.where(problem.valid, np.where(tried, R_hat + problem.gamma * (P @ v_new), floor),
-                 -np.inf)
+    return _greedy(problem, np.where(tried, R_hat + problem.gamma * (P @ v_new), floor))
+
+
+def _greedy(problem: Problem, q: np.ndarray) -> np.ndarray:
+    """Uniform over the valid actions within 1e-9 (relative) of the best."""
+    q = np.where(problem.valid, q, -np.inf)
     best = q.max(axis=1, keepdims=True)
     ties = (q >= best - 1e-9 * np.maximum(1.0, np.abs(best))) & problem.valid
     return ties / ties.sum(axis=1, keepdims=True)

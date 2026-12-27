@@ -64,3 +64,57 @@ def test_track_b_rows_carry_the_improvement_of_their_own_policy():
     assert "rho_delta_true" in b and b["c_candidate"] >= 1.0
     # SPIBB's own policy differs from the shared candidate, so its improvement can differ
     assert np.isfinite(b["delta_true"]) and np.isfinite(b["rho_delta_true"])
+
+
+class _Crash:
+    name = "crash"
+
+    def lower_bounds(self, *args):
+        raise RuntimeError("planted")
+
+
+class _NaN:
+    name = "nan"
+
+    def lower_bounds(self, problem, cert, data, pi_c, deltas, rng):
+        return np.full(len(deltas), np.nan)
+
+
+class _NoClaim:
+    name = "no_claim"
+
+    def lower_bounds(self, problem, cert, data, pi_c, deltas, rng):
+        return np.full(len(deltas), -np.inf)
+
+
+def test_failures_are_recorded_and_minus_infinity_is_a_valid_answer():
+    rows = run_dataset("F3", 0, 0.0, 0, 50, 0, 200, [_Crash(), _NaN(), _NoClaim()])
+    crash, nan, none = rows
+    assert crash["failed"] and "planted" in crash["error"]
+    assert nan["failed"] and nan["error"] == ""
+    assert not none["failed"]  # -inf means "no claim", not a failure (preregistration §8)
+
+
+def test_failures_count_as_no_claim_or_as_a_missing_claim():
+    base = dict(family="F3", eps=0.5, n=50, method="m", seconds=0.0, cstar=1.0, value_range=10.0)
+    rows = [dict(base, delta_true=-0.1, failed=True, **{"lb_0.05": float("nan")}),
+            dict(base, delta_true=1.0, failed=False, **{"lb_0.05": 0.5})]
+    (a,) = summarise(rows)
+    (b,) = summarise(rows, failures="claim")
+    assert a["failed"] == 1 and a["bmr"] == 0.0 and a["fir"] == 0.0 and a["certified"] == 0.5
+    assert b["bmr"] == 0.5 and b["fir"] == 0.5 and b["certified"] == 1.0
+    with pytest.raises(ValueError):
+        summarise(rows, failures="drop")
+
+
+def test_track_b_is_not_run_when_gamma_is_one(monkeypatch):
+    from offcal import runner
+    from offcal.families import f3
+    from offcal.mdp import FiniteMDP
+    from offcal.trackb import SPIBB
+
+    m = f3()
+    undiscounted = FiniteMDP(m.P, m.R, m.rho0, 1.0, 9)
+    monkeypatch.setattr(runner, "family_mdp", lambda *a: (undiscounted, 0))
+    rows = run_dataset("F3", 0, 0.0, 0, 50, 0, 200, [HCOPEStudentT(), SPIBB()])
+    assert [r["method"] for r in rows] == ["hcope_t"]
