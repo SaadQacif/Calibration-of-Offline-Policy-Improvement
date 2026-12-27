@@ -148,8 +148,10 @@ $`m`$ families left. $`C^*`$ does not depend on any method or on data, and the t
 before any method runs (roadmap step 4), so this rule cannot bias H1.
 
 *Random families.* For F1, G3 and G6 each cell's $`R = 1{,}000`$ datasets come from 50 seeded MDP
-draws, 20 datasets per draw. For G4 every dataset of every cell has its own draw, seeded like the
-dataset by $`\varepsilon`$, $`n`$ and replicate, so that the datasets of H2 are independent draws
+draws, 20 datasets per draw. For G4 every dataset of every cell has its own draw: replicate $`r`$ of the cell
+with $`\varepsilon`$ index $`i`$ and $`n`$ index $`j`$ uses draw $`1{,}000\,(4i + j) + r`$ of
+`offcal.heldout.g4`, and each misspecified arm of H2 uses the same indices with its own
+concentration, so that the datasets of H2 are independent draws
 from the joint law of prior and data, which is the average Proposition 2 is about. $`C^*`$ is
 computed for each draw, and a dataset belongs to the low-coverage set when its own draw has
 $`C^* \ge 10`$ at that $`\varepsilon`$.
