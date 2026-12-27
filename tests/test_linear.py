@@ -79,3 +79,48 @@ def test_bootstrap_fqe_refuses_a_family_without_features():
     with pytest.raises(ValueError, match="features"):
         BootstrapFQE().lower_bounds(pr, data, data, uniform_policy(m), np.array([0.05]),
                                     np.random.default_rng(0))
+
+
+def test_fqe_matches_a_direct_regression_on_the_transitions():
+    """Reference implementation: ridge regression on the raw transitions, step by step with
+    numpy's least squares, agrees with the summed-statistics form to rounding."""
+    from offcal.linear import fqe_statistics
+
+    m = linear_mdp(4, n_states=10, n_actions=3, dim=4, horizon=15)
+    pi_b = uniform_policy(m)
+    pi_c = np.random.default_rng(0).dirichlet(np.ones(3), size=10)
+    data = sample_trajectories(m, pi_b, 60, dataset_rng(9, 0))
+    phi = m.features
+    s, a, s2 = data.states[:, :-1].ravel(), data.actions.ravel(), data.states[:, 1:].ravel()
+    x, r = phi[s, a], data.rewards.ravel()
+    ridge = 0.3
+    xr = np.vstack([x, np.sqrt(ridge) * np.eye(4)])
+    direct = []
+    for pi in (pi_c, pi_b):
+        w = np.zeros(4)
+        for _ in range(m.horizon):
+            y = r + m.gamma * np.einsum("na,nad,d->n", pi[s2], phi[s2], w)
+            w = np.linalg.lstsq(xr, np.concatenate([y, np.zeros(4)]), rcond=None)[0]
+        direct.append(m.rho0 @ np.einsum("sa,sad,d->s", pi, phi, w))
+    A, c, D = fqe_statistics(phi, data, [pi_c, pi_b])
+    ours = fqe_values(phi, m.rho0, m.gamma, m.horizon, [pi_c, pi_b], A.sum(0), c.sum(0),
+                      [Dp.sum(0) for Dp in D], ridge)
+    np.testing.assert_allclose(ours, direct, rtol=1e-9, atol=1e-10)
+
+
+def test_bootstrap_fqe_miss_rate_on_a_known_problem():
+    """Known-truth validity (preregistration §8a): a fixed candidate on a small linear MDP, 300
+    datasets of 100 trajectories; the percentile bootstrap is asymptotic, so its miss rate at
+    0.05 is checked to lie in a band around 0.05, not below it."""
+    m = linear_mdp(5, n_states=10, n_actions=3, dim=3, horizon=10)
+    pi_b = uniform_policy(m)
+    pr = make_problem(m, pi_b)
+    pi_c = np.eye(3)[m.R.argmax(axis=1)]
+    truth = policy_value(m, pi_c) - policy_value(m, pi_b)
+    method = BootstrapFQE()
+    misses = 0
+    for r in range(300):
+        data = sample_trajectories(m, pi_b, 100, dataset_rng(11, r))
+        lb = method.lower_bounds(pr, data, data, pi_c, np.array([0.05]), dataset_rng(12, r))
+        misses += lb[0] > truth
+    assert 0.02 <= misses / 300 <= 0.10
