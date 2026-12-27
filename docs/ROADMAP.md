@@ -10,8 +10,9 @@ datasets-and-benchmarks venue. Framing the work this way changes nothing in the 
 design; it changes how the code is organised: the certifier interface is defined in step 7, and
 every method in steps 7 and 8 is written against it, so step 15 documents an interface that the
 study itself used.
-Steps 1 to 9 happen before the preregistration is frozen; nothing after step 9 can change the
-design. Theory steps (T) run alongside the code once their inputs exist.
+Steps 1 to 9, and step 10, happen before the preregistration is frozen. Step 10 was moved
+before the freeze on 2026-12-27, so any later design change is made with its results in view and
+is marked so in the preregistration's change log. Theory steps (T) run alongside the code once their inputs exist.
 
 ## Before the freeze
 
@@ -26,6 +27,7 @@ design. Theory steps (T) run alongside the code once their inputs exist.
 | 7 | Certifier interface (data and candidate in, lower bound on Δ out); certification group 1: HCOPE/HCPI (t-test, empirical Bernstein). Each method reproduces a published number before it is used | Anchor checks recorded in `docs/anchors.md`; error rate ≤ δ on a problem with known values. Done 2026-12-26: interface and both HCOPE variants built and checked against their published formulas and scipy; method 3 withdrawn because no published experiment can be rerun and its guarantee covers one-step problems only |
 | 8 | Group 2: Dirichlet posterior bound and model-based bootstrap; group 3: ensemble LCB (shared and independent targets), SPIBB, robust baseline regret; each with its anchor reproduction | Proposition 2 check rerun at study settings (M = 1,999); all anchor checks recorded. Done 2026-12-27: every method built and checked (`docs/anchors.md`); robust baseline regret withdrawn for a robust-model bound (preregistration v0.9); SPIBB's gridworld benchmark rerun; Proposition 2 rerun at M = 1,999; SPIBB's threshold chosen on the development families (`docs/hyperparameters.md`) |
 | 9 | Experiment runner, timing pilot, hyperparameter protocol; freeze the preregistration (v1.0, git tag) | Runner and development pilot done 2026-12-26 (`docs/pilot.md`): the pilot found that FIR is zero by construction on F1 and F3, so the primary metric must be settled before the freeze. Still open: hyperparameter protocol and the freeze. Done when tag `prereg-v1.0` exists |
+| 10 | Development study on F1 to F3, every method, R = 1,000 (moved before the freeze on 2026-12-27) | Per-cell tables committed and the T2 prediction (`docs/derivations.md` §3.3) scored |
 
 ## Theory (alongside steps 4 to 12)
 
@@ -39,7 +41,6 @@ design. Theory steps (T) run alongside the code once their inputs exist.
 
 | Step | Increment | Done when |
 |---|---|---|
-| 10 | Development study on F1 to F3 | Per-cell tables and figures committed |
 | 11 | Held-out run, once | Every cell and method reported |
 | 12 | Constructive methods: selection-corrected certificates and simulation-calibrated δ (parametric double bootstrap); development families first, held-out once | Power and FIR compared with data splitting |
 | 13 | Linear MDPs with known features: exact values with function-approximation certifiers (FQE-style), between the tabular and continuous phases | Exact values tested; same FIR report as the tabular study |

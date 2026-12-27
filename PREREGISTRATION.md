@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | **0.11, draft, not frozen** |
+| Version | **0.12, draft, not frozen** |
 | Date of this draft | 2026-12-27 |
 | Author | Saad Qacif |
 | Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor checks are recorded (`docs/anchors.md`), (ii) the timing pilot of §7.1 has run on development families only, and (iii) the planted-bug check of §8a has been run on the certification code and its survivors examined. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
@@ -446,6 +446,15 @@ implemented (`docs/pilot.md`): 4,800 datasets in about 8 minutes on 4 cores. It 
 problem recorded under v0.6 in the change log; no threshold or hypothesis direction was changed on
 the basis of any method's rates.
 
+### 7.1a Development study
+
+The development study (roadmap step 10) is run before the freeze: every method on every cell of F1
+to F3, with $`R = 1{,}000`$ datasets per cell, and no held-out family. Its results are exploratory
+and decide no hypothesis. It is scored against the theory prediction of `docs/derivations.md`
+§3.3, which was committed before it was run. Because it comes before the freeze, any change to this
+document made after it was made with its results in view, and the change log says so for each such
+change.
+
 ### 7.2 Hyperparameter protocol
 
 Each method gets the same budget of at most 8 configurations, evaluated on F1 to F3 only. The
@@ -625,3 +634,8 @@ that datasets in different cells are independent, and that the intervals of the 
 H1 are conditional on their 50 draws, with a draw-clustered interval as a secondary analysis. §9
 states the equality case. Prior misspecification moves from the ablations to H2, where it already
 served.
+
+**0.12 (2026-12-27).** The development study is moved before the freeze (§7.1a), at the request to
+continue without freezing. Every later change to this document is therefore made with its results
+in view and is marked so. This version was written before the study was run and changes nothing
+else.
