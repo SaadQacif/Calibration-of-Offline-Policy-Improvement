@@ -3,7 +3,7 @@ grid, R = 1,000 datasets per cell. No held-out family can be run (the runner ref
 
 Writes one CSV row per (dataset, method) to --out (results/raw/, not committed).
 
-Usage: python scripts/dev_study.py --family F2 [--reps 1000] [--workers 4]
+Usage: python scripts/dev_study.py --family F2 [--eps-index 0 1] [--reps 1000] [--workers 4]
 """
 
 import argparse
@@ -36,11 +36,13 @@ def main():
     ap.add_argument("--family", required=True, choices=["F1", "F2", "F3"])
     ap.add_argument("--reps", type=int, default=1000)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--eps-index", type=int, nargs="+", default=list(range(len(EPS_GRID))),
+                    help="run only these eps cells, so that a long run can be split")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
     out = Path(args.out or f"results/raw/dev_{args.family}.csv")
     out.parent.mkdir(parents=True, exist_ok=True)
-    jobs = [(args.family, e, j, args.reps, r) for e in range(len(EPS_GRID))
+    jobs = [(args.family, e, j, args.reps, r) for e in args.eps_index
             for j in range(len(N_GRID)) for r in range(args.reps)]
     t0 = time.time()
     with Pool(args.workers) as pool, out.open("w", newline="") as fh:
