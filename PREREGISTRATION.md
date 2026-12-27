@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | **0.12, draft, not frozen** |
+| Version | **0.13, draft, not frozen** |
 | Date of this draft | 2026-12-27 |
 | Author | Saad Qacif |
 | Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor checks are recorded (`docs/anchors.md`), (ii) the timing pilot of §7.1 has run on development families only, and (iii) the planted-bug check of §8a has been run on the certification code and its survivors examined. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
@@ -407,6 +407,61 @@ because their guarantees allow a candidate chosen on the same data; the candidat
 the first half. Track B uses all data, as its guarantee assumes. Reuse of the same data for both
 by the other methods is an ablation (§6).
 
+## 5a. Exploratory extensions (specified before they are run)
+
+The methods and the family in this section are exploratory. They decide no hypothesis of §3. They
+are run on the development families first, and on held-out families only once, after the v1.0 tag,
+together with the main held-out run. Each was specified here before any code for it was run on
+study data.
+
+**Method 11, uniform robust certificate on all data.** Method 10's confidence set holds for every
+policy at once, so a candidate chosen on the same data needs no split and no correction
+(Proposition 3 does not apply to a uniform bound). Method 11 uses the whole dataset for both steps.
+Its candidate is the stationary policy that is greedy, with ties split uniformly, for the robust
+optimal Q-function with $`H`$ steps to go: robust backward induction that maximises over actions
+and minimises over the $`L_1`$ set of method 10 at $`\delta = 0.05`$. Its bound at each $`\delta`$
+is method 10's bound for that candidate, computed on the whole dataset with the radius for that
+$`\delta`$. It builds its own policy, so it is scored like Track B, on its own policy's
+$`\Delta`$ under the study's target $`J`$. The comparison is with method 10 under the shared
+candidate and the split: miss rate, power and the true improvement of the certified policy.
+
+**Method 12, simulation-calibrated ensemble.** A parametric double bootstrap that picks the
+ensemble's nominal level so that its miss rate is $`\delta`$ in a model fitted to the data. The
+maximum-likelihood MDP $`\hat M`$ is fitted to the whole dataset with the study's self-loop rule
+for unseen pairs. $`B = 100`$ synthetic datasets of the same size are drawn from $`\hat M`$ under
+$`\pi_b`$; each goes through the whole Track A pipeline (split, shared candidate rule,
+independent-target ensemble), and its truth is the exact $`\Delta`$ in $`\hat M`$. For every level
+$`\delta'`$ in $`\{0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3\}`$ the simulated
+miss rate is the share of synthetic datasets whose ensemble bound at $`\delta'`$ lies above that
+truth. For a target level $`\delta`$ the calibrated level is the largest $`\delta'`$ whose
+simulated miss rate is at most $`\delta`$, and the bound is the real ensemble's bound at that level
+(the ensemble's bound at any level comes from the same ten members). If no $`\delta'`$ qualifies,
+the method makes no claim. Because of its cost it is run with $`R = 200`$ datasets per cell. The
+expectation, which is not scored: where $`\hat M`$ is close to the true MDP (large $`n`$, high
+coverage) the miss rate comes close to $`\delta`$; where the data miss pairs that the candidate
+reaches, $`\hat M`$ has the same gaps as the data, the simulation cannot see the error they cause,
+and the miss rate stays above $`\delta`$.
+
+**Family L1, linear MDPs with known features** (roadmap step 13), a development family. $`|S| = 60`$,
+$`|A| = 4`$ and $`d = 6`$. Six next-state distributions $`\mu_k \sim \mathrm{Dirichlet}(0.1)`$ on
+$`S`$, features $`\phi(s, a) \sim \mathrm{Dirichlet}(0.3)`$ on the $`d`$-simplex, and
+$`P(\cdot \mid s, a) = \sum_k \phi_k(s, a)\, \mu_k`$; rewards $`R(s, a) = \phi(s, a)^\top \theta`$
+with $`\theta_k \sim U[0, 1]`$; uniform start, $`\gamma = 0.9`$ and $`H = 50`$; 50 seeded draws per
+cell, shared by every cell, as for F1. Values are exact, by the tabular core. The features
+$`\phi`$ are given to the methods; $`\mu`$ and $`\theta`$ are not. The grid, the reference policy
+and the shared candidate rule are those of F1 to F3, and every Track A method runs on it.
+
+**Method 13, bootstrapped linear fitted-Q evaluation** (Hao et al., 2021), for L1 only. For a policy
+$`\pi`$, finite-horizon fitted-Q evaluation on the certification split regresses, for
+$`t = H - 1, \dots, 0`$, the target $`r + \gamma \sum_{a'} \pi(a' \mid s')\, \phi(s', a')^\top w_{t+1}`$
+on $`\phi(s, a)`$ over every logged transition, by ridge regression with penalty $`10^{-6}`$ times
+the number of transitions, with $`w_H = 0`$; the estimate of $`J(\pi)`$ is
+$`\sum_s \rho_0(s) \sum_a \pi(a \mid s)\, \phi(s, a)^\top w_0`$. In a linear MDP the backup of a
+linear function is linear in $`\phi`$, so the regression is well specified. The bound is the
+$`\delta`$-quantile of $`\hat J(\pi_c) - \hat J(\pi_b)`$ over $`B = 200`$ resamples of whole
+trajectories. Its checks follow §8a: it is exact when the data hold every transition in exact
+proportion, and its miss rate is compared with $`\delta`$ on a problem with a known answer.
+
 ## 6. Design grid and ablations
 
 The uniform weight in $`\pi_b`$ is $`\varepsilon \in \{0, 0.25, 0.5, 0.75, 0.9, 1.0\}`$. In v0.3 the
@@ -639,3 +694,10 @@ served.
 continue without freezing. Every later change to this document is therefore made with its results
 in view and is marked so. This version was written before the study was run and changes nothing
 else.
+
+**0.13 (2026-12-27).** Section 5a adds three exploratory methods (11, 12 and 13) and the linear
+development family L1, from roadmap steps 12 and 13, which were planned for after the freeze and
+are brought forward so that they can be run on the development families before it. They decide no
+hypothesis. This version was written while the development study was running: the rows of F3, F1
+and the first cell of F2 existed, and F3's miss rates had been looked at. No hypothesis, threshold
+or existing method changed.
