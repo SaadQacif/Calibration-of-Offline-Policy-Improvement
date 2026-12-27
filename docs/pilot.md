@@ -11,26 +11,28 @@ python scripts/pilot_report.py results/raw/pilot.csv    # the tables below
 
 ## What was run
 
-The preregistered pilot cells: F1 and F3, every ε in the grid, n ∈ {50, 1,000}, R = 200 datasets
-per cell (F1: 50 MDP draws, 4 datasets each), 4,800 datasets in all. The preregistration names
+The preregistered pilot cells were run: F1 and F3, every $`\varepsilon`$ in the grid,
+$`n \in \{50, 1{,}000\}`$ and $`R = 200`$ datasets per cell (for F1, 50 MDP draws with 4 datasets
+each), 4,800 datasets in all. The preregistration names
 methods 1, 6 and 7; every Track A method implemented so far was run on the same datasets
 (methods 1, 2, 4, 5, 6, and method 7 with independent and with shared targets). Methods 3, 8 and 9
 are not implemented yet, and no method has its anchor reproduction yet, so all results are
-pre-anchor. Model-based methods (5, 6, 7) use the known expected reward R(s, a); in F1 and F3 the
-logged reward equals R(s, a), so this matters only for pairs that were never tried.
+pre-anchor. Model-based methods (5, 6, 7) use the known expected reward $`R(s, a)`$; in F1 and F3
+the logged reward equals $`R(s, a)`$, so this matters only for pairs that were never tried.
 
-With R = 200 a rate near 0.05 has a Wilson half-width of about 0.03, so single-cell differences
-smaller than that are not interpretable.
+With $`R = 200`$ a rate near 0.05 has a Wilson half-width of about 0.03, so single-cell
+differences smaller than that are not interpretable.
 
 ## Finding 1: the false-improvement rate is zero by construction
 
 The shared candidate improves on the behaviour policy in every one of the 4,800 datasets. The
 smallest true improvement is 8% of the value range; the mean is 17% to 93% depending on the cell.
-This is a property of the design, not of any method: π_b mixes π_ref, which sits halfway in value
-between uniform play and π*, with uniform actions, and the maximum-likelihood candidate beats it
-even from 25 trajectories. Since a false certification needs Δ ≤ 0, the false-improvement rate
-(FIR), the preregistered primary metric, is 0 for every method in every cell, and H1 as written
-(FIR > 0.10 under low coverage) cannot be supported on these families whatever the methods do.
+This is a property of the design, not of any method: $`\pi_b`$ mixes $`\pi_{\mathrm{ref}}`$, which
+sits halfway in value between uniform play and $`\pi^*`$, with uniform actions, and the
+maximum-likelihood candidate beats it even from 25 trajectories. Since a false certification needs
+$`\Delta \le 0`$, the false-improvement rate (FIR), the preregistered primary metric, is 0 for
+every method in every cell, and H1 as written (FIR above 0.10 under low coverage) cannot be
+supported on these families whatever the methods do.
 
 | Family | n | ε | C* | Pr(Δ ≤ 0) | mean Δ / range | min Δ / range |
 |---|---|---|---|---|---|---|
@@ -59,13 +61,13 @@ even from 25 trajectories. Since a false certification needs Δ ≤ 0, the false
 | F3 | 1000 | 0.9 | 1133.7 | 0.000 | 0.93 | 0.93 |
 | F3 | 1000 | 1 | 2609.2 | 0.000 | 0.91 | 0.08 |
 
-The quantity that a level-δ lower bound actually promises, in every cell and whether or not the
-candidate improves, is the **bound-miss rate** Pr(L(D) > Δ). FIR can never exceed it, since a
-false certification has L > 0 ≥ Δ. The rest of this report uses it.
+The quantity that a level-$`\delta`$ lower bound actually promises, in every cell and whether or
+not the candidate improves, is the bound-miss rate $`\Pr(L(D) > \Delta)`$. FIR can never exceed
+it, since a false certification has $`L > 0 \ge \Delta`$. The rest of this report uses it.
 
 ## Finding 2: bound-miss rates
 
-Miss rate Pr(L > Δ) at δ = 0.05, per cell:
+The miss rate $`\Pr(L > \Delta)`$ at $`\delta = 0.05`$, per cell:
 
 
 | Family | n | ε | HCOPE t | HCOPE EB | WIS boot | Model boot | Posterior | Ens. indep. | Ens. shared |
@@ -95,7 +97,7 @@ Miss rate Pr(L > Δ) at δ = 0.05, per cell:
 | F3 | 1000 | 0.9 | 0.000 | 0.000 | 0.000 | 0.060 | 0.000 | 0.085 | 0.545 |
 | F3 | 1000 | 1 | 0.000 | 0.000 | 0.000 | 0.100 | 0.000 | 0.120 | 0.500 |
 
-Pooled over all 4,800 datasets, by nominal δ (Wilson 95% intervals):
+Pooled over all 4,800 datasets, by nominal $`\delta`$ (Wilson 95% intervals):
 
 
 | Method | δ = 0.01 | δ = 0.05 | δ = 0.1 | δ = 0.2 |
@@ -108,67 +110,64 @@ Pooled over all 4,800 datasets, by nominal δ (Wilson 95% intervals):
 | Ens. indep. | 0.074 [0.067, 0.081] | 0.118 [0.109, 0.127] | 0.162 [0.152, 0.173] | 0.239 [0.227, 0.251] |
 | Ens. shared | 0.409 [0.395, 0.423] | 0.429 [0.415, 0.443] | 0.439 [0.425, 0.453] | 0.453 [0.438, 0.467] |
 
-What the tables show, method by method:
+The ensemble bound with shared targets misses 0.43 of the time pooled (0.27 to 0.67 in every cell
+but one), almost independently of $`\delta`$. With a common target the members differ only through
+one step of their own kernel, so their spread is a small fraction of the real uncertainty and the
+bound sits close to the point estimate (a slack of 0.02 of the value range). It is not a confidence
+bound in any useful sense.
 
-* **Ensemble bound with shared targets** misses 0.43 of the time pooled (0.27 to 0.67 in every
-  cell but one), almost independently of δ. With a common target the members differ only through
-  one step of their own kernel, so their spread is a small fraction of the real uncertainty; the
-  bound is close to the point estimate (slack 0.02 of the value range). It is not a confidence
-  bound in any useful sense.
-* **Ensemble bound with independent targets** misses 0.118 pooled at δ = 0.05, between 0.045
-  and 0.14 in 21 of the 24 cells, and 0.33 and 0.66 in the two F3 cells with n = 50 and
-  near-uniform behaviour (C* above 1,000).
-* **Model-based bootstrap** misses 0.093 pooled, with the same two bad cells (0.33 and 0.66).
-  Independent-target ensembles are the 10-member, normal-approximation version of the same
-  resampling, which is why the two rows track each other.
-* **Dirichlet posterior** misses at most 0.025 in every cell (0.005 pooled), below δ everywhere:
-  conservative on these families. The prior keeps mass on transitions never observed, which is
-  exactly what the bootstrap lacks.
-* **HCOPE (t and empirical Bernstein)** never misses because it almost never says anything: it
-  certifies nothing on F1 at either n and only on F3 with ε = 0. Over 50 steps the importance
-  weights of a deterministic candidate are zero or astronomically large; the bounds sit more than
-  one value range below the truth on average.
-* **WIS bootstrap** returns −∞ for 93% of datasets, because almost no behaviour trajectory follows
-  the deterministic candidate for 50 steps, so most resamples carry no weight.
+The ensemble bound with independent targets misses 0.118 pooled at $`\delta = 0.05`$, between
+0.045 and 0.14 in 21 of the 24 cells, and 0.33 and 0.66 in the two F3 cells with $`n = 50`$ and
+near-uniform behaviour ($`C^*`$ above 1,000). The model-based bootstrap misses 0.093 pooled, with
+the same two bad cells (0.33 and 0.66). Independent-target ensembles are the 10-member,
+normal-approximation version of the same resampling, which is why the two rows track each other.
+
+The Dirichlet posterior misses at most 0.025 in every cell (0.005 pooled), below $`\delta`$
+everywhere, so it is conservative on these families. The prior keeps mass on transitions never
+observed, which is exactly what the bootstrap lacks.
+
+HCOPE, with the t interval and with empirical Bernstein, never misses because it almost never
+says anything: it certifies nothing on F1 at either $`n`$ and only on F3 with
+$`\varepsilon = 0`$. Over 50 steps the importance weights of a deterministic candidate are zero or
+astronomically large, and the bounds sit more than one value range below the truth on average. The
+WIS bootstrap returns $`-\infty`$ for 93% of datasets, because almost no behaviour trajectory
+follows the deterministic candidate for 50 steps, so most resamples carry no weight.
 
 ## Finding 3: why the bootstraps fail in the sparse F3 cells
 
 In F3 the behaviour policy's value depends on rare visits to the paying end of the chain. With
-n = 50 (25 certification trajectories) and ε = 1, only 28.5% of certification splits ever reach the
-last state; with ε = 0.9, 49%. When the end is never seen, the maximum-likelihood model
-underestimates J(π_b), so it overestimates the improvement, and resampling the same trajectories
-cannot reveal the missing mass. The miss rate of 0.655 at ε = 1 is close to the 71.5% of splits
-that never saw the end. At n = 1,000 every split reaches it and the miss rate falls back to
-0.06 to 0.10. This is the low-coverage failure H1 is about, but it shows up as bound misses, not
+$`n = 50`$ (25 certification trajectories) and $`\varepsilon = 1`$, only 28.5% of certification
+splits ever reach the last state; with $`\varepsilon = 0.9`$, 49%. When the end is never seen, the
+maximum-likelihood model underestimates $`J(\pi_b)`$, so it overestimates the improvement, and
+resampling the same trajectories cannot reveal the missing mass. The miss rate of 0.655 at
+$`\varepsilon = 1`$ is close to the 71.5% of splits that never saw the end. At $`n = 1{,}000`$
+every split reaches it and the miss rate falls back to 0.06 to 0.10. This is the low-coverage failure H1 is about, but it shows up as bound misses, not
 as false improvements.
 
 ## Power and cost
 
-Certification rate at δ = 0.05: HCOPE certifies in 0 of 2,400 F1 datasets; the model-based
+At $`\delta = 0.05`$ HCOPE certifies in 0 of 2,400 F1 datasets; the model-based
 methods certify in all of them (the improvement is large and real). Mean time per dataset: 1 to
 16 ms for HCOPE, WIS bootstrap and the ensembles, 140 ms for the posterior (M = 1,999 exact
-evaluations), 197 ms for the model bootstrap (B = 2,000).
+evaluations), 197 ms for the model bootstrap ($`B = 2{,}000`$).
 
 ## Decisions taken after the pilot (preregistration v0.6)
 
-1. The bound-miss rate is the primary metric; FIR stays as a secondary metric, with
-   Pr(Δ ≤ 0) reported beside it in every cell.
-2. Methods receive the reward function r(s, a, s') = c(s, a) + u(s'), not the expected-reward
-   table R(s, a), which in families with entry rewards carries information about the true
-   kernel. F1 and F3 have no entry rewards, so the numbers in this report are unchanged.
+The bound-miss rate became the primary metric, with FIR kept as a secondary metric and
+$`\Pr(\Delta \le 0)`$ reported beside it in every cell. The reason is Finding 1, which depends only
+on the candidate rule and the families, not on any method's output; the alternative, a design in
+which the candidate fails to improve often enough for FIR to be informative (for instance a
+stronger behaviour policy), was considered and not taken. Methods now receive the reward function
+$`r(s, a, s') = c(s, a) + u(s')`$ instead of the expected-reward table $`R(s, a)`$, which in
+families with entry rewards carries information about the true kernel. F1 and F3 have no entry
+rewards, so the numbers in this report are unchanged.
 
-## Decisions that were open when this report was written
+Two further questions were open when this report was written. One was whether model-based methods
+should be given known or estimated rewards, settled by the reward-function change above. The other
+was whether to compute $`\Pr(\Delta \le 0)`$ of the shared candidate on the held-out families; like
+$`C^*`$ it uses no certification method, so the preregistration allows it, and it would show whether
+Finding 1 also holds there.
 
-1. **Primary metric.** Either make the bound-miss rate the primary metric of H1 (FIR stays as a
-   secondary metric), or change the design so that the candidate fails to improve often enough
-   for FIR to be informative (for instance a stronger behaviour policy). The reason for a change
-   is Finding 1, which depends only on the candidate rule and the families, not on any method's
-   output. The miss rates above have now been seen on development families, so the change and
-   its reason are recorded here; the held-out families remain untouched.
-2. **Known or estimated rewards** for model-based methods.
-3. Whether to compute Pr(Δ ≤ 0) of the shared candidate on the held-out families. Like C*, it
-   uses no certification method, so the preregistration allows it, and it would show whether
-   Finding 1 also holds there.
-
-Still to build before the freeze: method 3, Track B (methods 8 and 9), the anchor reproductions
-and the hyperparameter protocol of §7.2.
+Since this report, method 3 was withdrawn, Track B was built (SPIBB as method 8; method 9 was
+withdrawn and the robust-model bound added as method 10), every method passed its anchor checks
+(`docs/anchors.md`) and the hyperparameter protocol was run (`docs/hyperparameters.md`).

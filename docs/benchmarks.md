@@ -35,6 +35,6 @@ MDPs (tests/test_batched.py). On dense MDPs it is 2.5 to 8 times faster than a l
 (2.4 ms against 3.6 ms per policy on tic-tac-toe), so `policy_values` loops internally there.
 
 ## Correctness of the sparse path
-* Every exact routine agrees with the dense implementation to 1e-12 (tests/test_sparse.py).
-* With the same seed, the sparse and dense samplers return identical trajectories, and the
-  sparse sampler is exact on the last rows of a 30,000-row matrix (tests/test_data.py).
+Every exact routine agrees with the dense implementation to 1e-12 (`tests/test_sparse.py`). With
+the same seed, the sparse and dense samplers return identical trajectories, and the sparse sampler
+is exact on the last rows of a 30,000-row matrix (`tests/test_data.py`).
