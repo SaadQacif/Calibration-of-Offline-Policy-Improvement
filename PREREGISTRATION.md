@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | **0.15, draft, not frozen** |
-| Date of this draft | 2026-12-27 |
+| Version | **0.16, draft, not frozen** |
+| Date of this draft | 2026-12-28 |
 | Author | Saad Qacif |
 | Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor checks are recorded (`docs/anchors.md`), (ii) the timing pilot of §7.1 has run on development families only, and (iii) the planted-bug check of §8a has been run on the certification code and its survivors examined. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
 
@@ -358,6 +358,13 @@ MDPs, each evaluated exactly; and $`\hat L`$ the $`k`$-th smallest $`\Delta`$ wi
 $`k = \lfloor \delta (M + 1) \rfloor`$ ($`k = 100`$ at $`\delta = 0.05`$), which makes the
 matched-prior guarantee exactly $`\delta`$ for finite $`M`$ (Proposition 2). $`\alpha_0 = 1`$
 (kept by the author). A posterior computed from the certification split only is an ablation.
+The prior's support is every next state, in every family but G1. In G1 it is the set of next
+states that the rules allow from $`(s, a)`$: the boards that one reply of the opponent can produce
+after X's move, or the finished board itself (added in v0.16). A prior over all 3,381 boards would
+need about $`2 \times 10^{11}`$ gamma draws per dataset, and the boards it would add have
+probability zero under the rules of the game, which the method is given in the same way as the
+reward function. H2 is decided on G4 alone, so no hypothesis's matched case changes; method 6's
+results on G1 are reported as results for this prior.
 
 Method 7 is the ensemble lower confidence bound: $`K = 10`$ tabular Q-estimates fitted on bootstrap
 resamples, and the bound is the ensemble mean of $`\hat\Delta`$ minus $`z_{1-\delta}`$ times the
@@ -518,6 +525,18 @@ implemented (`docs/pilot.md`): 4,800 datasets in about 8 minutes on 4 cores. It 
 problem recorded under v0.6 in the change log; no threshold or hypothesis direction was changed on
 the basis of any method's rates.
 
+The cost of the held-out run was then measured without using any held-out family (v0.16): every
+main-study method and method 11 ran on random stand-in MDPs with each held-out family's numbers of
+states and actions, discount and horizon (for G1 also its numbers of valid pairs and transitions),
+drawn from seeds that no family uses, one dataset at each $`n`$ on one core
+(`scripts/heldout_cost.py`). The time per dataset was at most 0.6 s for G2 and G4, 0.8 s for
+G3, 2.1 s for G6, 3.8 s for G5, and about 20 s for each of G7 and G1, with at most 0.7 GB of
+memory. The slowest single method was method 6 on the G7 stand-in, at up to 18.7 s. At
+$`24{,}000`$ datasets per family the main held-out run takes about 75 hours on 4 cores, of which G1
+and G7 take about 65. Because a method that exceeds the 60 s limit of §8 counts as failing, the
+held-out run is made only on machines on which the slowest stand-in method takes at most 30 s, as
+measured by the same script on the same machine, and each part records that measurement.
+
 ### 7.1a Development study
 
 The development study (roadmap step 10) is run before the freeze: every method on every cell of F1
@@ -567,6 +586,19 @@ the linear family's first cell, rerun through it, gave rows whose canonical dige
 the finished numpy rows. Every part records
 the backend it ran on (`results/raw/<part>.backend`), and a run may be split across sessions and
 machines, resuming dataset by dataset (`offcal.parts`).
+
+**Sparse models** (added in v0.16). Methods 5 to 7 hold a batch of 2,000 kernels as dense
+$`(S, A, S)`$ arrays, which takes 3 GB at $`|S| = 251`$ (G7) and cannot be stored at
+$`|S| = 3{,}381`$ (G1, 0.8 GB per kernel). Above 100 states every model-based computation (the
+shared candidate, methods 5 to 7, 10, 11 and 12) therefore holds a maximum-likelihood kernel as its
+observed transitions plus the self-loop of each unvisited pair, which is all the probability it
+has (`offcal.sparsemodels`). The random draws are the dense code's, in the same order, and only the
+order of summation changes. Method 6's prior over all next states is dense by definition; above
+100 states it is drawn and evaluated in chunks of 100 samples, again with the same draws. Every
+development family and G2 to G6 have at most 64 states and keep the dense code. With the sparse
+path forced on F1, F2, F3 and L1, the candidate policies are identical and every bound of methods
+5, 6, 7 and 10 agrees with the dense code to within $`10^{-10}`$ of the value range, as do those of
+methods 11 and 12 on F1 and F2 (`tests/test_sparsemodels.py`).
 
 ### 7.4 Held-out run
 
@@ -741,3 +773,10 @@ are shared with it.
 
 **0.15 (2026-12-28).** §7.3 allows the batched evaluations to run on a GPU, with the random draws
 unchanged, and records the check of the GPU path against finished results. Nothing else changes.
+
+**0.16 (2026-12-28).** Measuring the cost of the held-out run on stand-ins (§7.1) showed that the
+dense kernels of methods 5 to 7 cannot be stored for G1 and take 3 GB per dataset for G7. §7.3
+adds the sparse path above 100 states, with its check against the dense code, and method 6's prior
+in G1 is restricted to the next states the rules allow (§5). §7.1 records the measured cost and
+runs the held-out run only on machines where the slowest method takes at most half the 60 s limit.
+No held-out family was used, and no hypothesis, threshold or development result changes.

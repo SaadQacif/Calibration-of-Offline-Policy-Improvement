@@ -20,7 +20,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy import sparse, stats
 
-from . import backend
+from . import backend, sparsemodels
 from .benchmark import Problem
 from .data import Trajectories, transition_counts
 from .ope import cumulative_weights
@@ -215,8 +215,12 @@ class ModelBootstrap:
 
     def lower_bounds(self, problem: Problem, cert: Trajectories, data: Trajectories,
                      pi_c: np.ndarray, deltas: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-        K = _resampled_kernels(cert, problem, self.n_boot, rng)
-        jc, jb = batched_values(K, problem, [pi_c, problem.pi_b])
+        if sparsemodels.use_sparse(problem.n_states):
+            batch = sparsemodels.resampled_batch(cert, problem, self.n_boot, rng)
+            jc, jb = sparsemodels.bootstrap_values(batch, problem, [pi_c, problem.pi_b])
+        else:
+            K = _resampled_kernels(cert, problem, self.n_boot, rng)
+            jc, jb = batched_values(K, problem, [pi_c, problem.pi_b])
         return order_statistic_bounds(jc - jb, deltas)
 
 
@@ -231,9 +235,19 @@ class DirichletPosterior:
 
     def lower_bounds(self, problem: Problem, cert: Trajectories, data: Trajectories,
                      pi_c: np.ndarray, deltas: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-        counts = transition_counts(data, problem.n_states, problem.n_actions)
-        K = sample_posterior_kernels(counts, self.alpha0, self.n_samples, rng)
-        jc, jb = batched_values(K, problem, [pi_c, problem.pi_b])
+        S, A = problem.n_states, problem.n_actions
+        pis = [pi_c, problem.pi_b]
+        if problem.support is not None:  # G1: prior on the successors the rules allow (§5)
+            jc, jb = sparsemodels.posterior_values_known_support(
+                sparsemodels.sparse_counts(data, S, A), problem.support, self.alpha0,
+                self.n_samples, problem, pis, rng)
+        elif sparsemodels.use_sparse(S):
+            jc, jb = sparsemodels.posterior_values_dense_chunked(
+                transition_counts(data, S, A), self.alpha0, self.n_samples, problem, pis, rng)
+        else:
+            K = sample_posterior_kernels(transition_counts(data, S, A), self.alpha0,
+                                         self.n_samples, rng)
+            jc, jb = batched_values(K, problem, pis)
         return order_statistic_bounds(jc - jb, deltas)
 
 
@@ -255,8 +269,13 @@ class EnsembleLCB:
 
     def lower_bounds(self, problem: Problem, cert: Trajectories, data: Trajectories,
                      pi_c: np.ndarray, deltas: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-        K = _resampled_kernels(cert, problem, self.n_members, rng)
-        jc, jb = batched_values(K, problem, [pi_c, problem.pi_b], self.shared_target)
+        if sparsemodels.use_sparse(problem.n_states):
+            batch = sparsemodels.resampled_batch(cert, problem, self.n_members, rng)
+            jc, jb = sparsemodels.bootstrap_values(batch, problem, [pi_c, problem.pi_b],
+                                                   self.shared_target)
+        else:
+            K = _resampled_kernels(cert, problem, self.n_members, rng)
+            jc, jb = batched_values(K, problem, [pi_c, problem.pi_b], self.shared_target)
         d = jc - jb
         return d.mean() - stats.norm.ppf(1.0 - np.asarray(deltas)) * d.std(ddof=1)
 
@@ -313,11 +332,21 @@ class RobustModelBound:
     def lower_bounds(self, problem: Problem, cert: Trajectories, data: Trajectories,
                      pi_c: np.ndarray, deltas: np.ndarray, rng: np.random.Generator) -> np.ndarray:
         S, A = problem.n_states, problem.n_actions
+        out = np.empty(len(deltas))
+        if sparsemodels.use_sparse(S):
+            counts_sp = sparsemodels.sparse_counts(data, S, A)
+            n_sa = np.asarray(counts_sp.sum(axis=1)).reshape(S, A)
+            P = sparsemodels.mle_matrix(counts_sp)
+            for i, d in enumerate(map(float, deltas)):
+                radius = weissman_radius(n_sa, S, A, d, int(n_sa.sum())).ravel()
+                lo = sparsemodels.robust_value_sparse(problem, P, radius, pi_c, True)
+                hi = sparsemodels.robust_value_sparse(problem, P, radius, problem.pi_b, False)
+                out[i] = lo - hi
+            return out
         counts = transition_counts(data, S, A).astype(np.float64)
         n_sa = counts.sum(axis=2)
         p_hat = kernels_from_counts(counts[None], S, A)[0]
         u = problem.entry_reward if problem.entry_reward is not None else np.zeros(S)
-        out = np.empty(len(deltas))
         for i, d in enumerate(map(float, deltas)):
             radius = weissman_radius(n_sa, S, A, d, int(n_sa.sum()))
             lo = self._robust_value(problem, p_hat, radius, u, pi_c, pessimistic=True)

@@ -17,6 +17,7 @@ from functools import cache
 import numpy as np
 from scipy import stats
 
+from . import sparsemodels
 from .benchmark import candidate_policy, make_problem, realised_reward_range
 from .coverage import behaviour_policy, optimal_policy, reference_policy
 from .data import Trajectories, dataset_rng, sample_trajectories, transition_counts
@@ -33,6 +34,8 @@ from .mdp import FiniteMDP
 DELTAS = (0.01, 0.05, 0.10, 0.20)
 DRAWS = 50  # MDP draws per cell for random families (preregistration §3)
 FAMILY_IDS = {"F1": 1, "F2": 2, "F3": 3, "L1": 4}
+# families whose posterior prior is restricted to the next states the rules allow (§5, method 6)
+KNOWN_SUPPORT_FAMILIES = frozenset({"G1"})
 DATA_ROOT, METHOD_ROOT = 20261218, 20261219  # seed roots for data and for method randomness
 Z = stats.norm.ppf(0.975)
 TIME_LIMIT = 60.0  # seconds per method and dataset (preregistration §8)
@@ -151,11 +154,15 @@ def run_dataset(family: str, eps_index: int, eps: float, n_index: int, n: int, r
     fid = FAMILY_IDS[family]
     data = dataset(family, eps_index, eps, n_index, n, replicate, reps, gamma, reward_noise)
     cand, cert = data.split(0.5) if split else (data, data)
-    problem = make_problem(mdp, pi_b)
+    problem = make_problem(mdp, pi_b, known_support=family in KNOWN_SUPPORT_FAMILIES)
     pi_c = candidate_policy(problem, cand)
     delta_true = policy_value(mdp, pi_c) - policy_value(mdp, pi_b)
     d_b = occupancy(mdp, pi_b)
-    tried = transition_counts(cert, mdp.n_states, mdp.n_actions).sum(axis=2) > 0
+    if sparsemodels.use_sparse(mdp.n_states):
+        tried = (np.asarray(sparsemodels.sparse_counts(cert, mdp.n_states, mdp.n_actions)
+                            .sum(axis=1)) > 0).reshape(mdp.n_states, mdp.n_actions)
+    else:
+        tried = transition_counts(cert, mdp.n_states, mdp.n_actions).sum(axis=2) > 0
     base = {
         "family": family, "draw": draw, "eps": eps, "n": n, "replicate": replicate,
         "cstar": concentrability(occupancy(mdp, facts.pi_star), d_b),

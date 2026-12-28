@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import sparsemodels
 from .benchmark import Problem, _greedy, candidate_policy, empirical_mdp
 from .certifiers import (
     EnsembleLCB,
@@ -48,11 +49,19 @@ class UniformRobustCertificate:
     def fit(self, problem: Problem, data: Trajectories, deltas: np.ndarray,
             rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
         S, A = problem.n_states, problem.n_actions
-        counts = transition_counts(data, S, A).astype(np.float64)
-        n_sa = counts.sum(axis=2)
-        p_hat = kernels_from_counts(counts[None], S, A)[0]
-        radius = weissman_radius(n_sa, S, A, CANDIDATE_DELTA, int(n_sa.sum()))
-        pi = robust_greedy_policy(problem, p_hat, radius)
+        if sparsemodels.use_sparse(S):
+            counts_sp = sparsemodels.sparse_counts(data, S, A)
+            n_sa = np.asarray(counts_sp.sum(axis=1)).reshape(S, A)
+            radius = weissman_radius(n_sa, S, A, CANDIDATE_DELTA, int(n_sa.sum()))
+            q = sparsemodels.robust_greedy_q_sparse(problem, sparsemodels.mle_matrix(counts_sp),
+                                                    radius.ravel())
+            pi = _greedy(problem, q)
+        else:
+            counts = transition_counts(data, S, A).astype(np.float64)
+            n_sa = counts.sum(axis=2)
+            p_hat = kernels_from_counts(counts[None], S, A)[0]
+            radius = weissman_radius(n_sa, S, A, CANDIDATE_DELTA, int(n_sa.sum()))
+            pi = robust_greedy_policy(problem, p_hat, radius)
         lb = RobustModelBound().lower_bounds(problem, data, data, pi, deltas, rng)
         return pi, lb
 
@@ -84,8 +93,10 @@ class SimulationCalibratedEnsemble:
 
     def simulated_miss(self, problem: Problem, data: Trajectories,
                        rng: np.random.Generator) -> np.ndarray:
-        model = empirical_mdp(problem, transition_counts(data, problem.n_states,
-                                                         problem.n_actions))
+        S, A = problem.n_states, problem.n_actions
+        counts = (sparsemodels.sparse_counts(data, S, A) if sparsemodels.use_sparse(S)
+                  else transition_counts(data, S, A))
+        model = empirical_mdp(problem, counts)
         ens = EnsembleLCB(shared_target=False)
         levels = np.asarray(LEVELS)
         misses = np.zeros(len(LEVELS))
