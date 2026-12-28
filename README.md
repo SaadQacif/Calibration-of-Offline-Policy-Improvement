@@ -5,42 +5,72 @@
 Offline RL and safe-policy-improvement methods attach confidence statements to the policies they
 return. Those statements are almost never checked against the truth, because in the benchmarks
 people use the true value of a policy is only known approximately. This project checks them in
-finite MDPs where every policy value is computed **exactly**, and measures, for each family of
-methods, the rate of false improvement claims as a function of data coverage and sample size.
+finite MDPs where every policy value is computed **exactly**, and measures, for each method, how
+often its lower bound on the improvement lies above the true improvement (the bound-miss rate,
+which a level-$`\delta`$ bound promises to keep at most $`\delta`$), as a function of data coverage
+and sample size.
 
-> **Status: early, work in progress.** The study is preregistered before any method is run on
-> study data. The preregistration is currently a **draft** (`PREREGISTRATION.md`) and is not yet
-> frozen. The only results so far are an exploratory pilot on development families
-> (`docs/pilot.md`); nothing in this repository should be read as a confirmatory finding.
+> **Status.** The study is preregistered (`PREREGISTRATION.md`, draft v0.13, not yet frozen). The
+> development study on three development families is complete and written up
+> (`docs/development_study.md`). The confirmatory run on seven held-out families has not been made:
+> it waits for the preregistration to be frozen, and no method has ever been run on those
+> families. Every result in this repository is exploratory until then.
 
-## What is here so far
+## Results so far (development families, exploratory)
+
+On 72,000 datasets from three development families, at $`\delta = 0.05`$: the two HCOPE variants,
+the weighted-importance bootstrap and a robust-model bound kept their miss rates below 0.05 but
+rarely certified at a 50-step horizon; the model-based bootstrap and an ensemble of ten bootstrap
+models certified in 90% of datasets or more and missed above 0.05 in 30 and 66 of the 72 cells;
+an ensemble whose members share bootstrap targets missed in 41% to 46% of datasets; and an exact
+Dirichlet posterior bound missed below 0.05 in 71 of 72 cells. A closed-form expression for the
+ensemble's miss rate (Proposition 4), committed before the study, got the direction of every
+effect right and failed as a cell-level prediction where an ensemble's error and its spread are
+correlated.
+
+![Calibration curves](docs/figures/calibration.svg)
+
+## What is here
 
 | Path | Contents |
 |---|---|
-| `PREREGISTRATION.md` | Questions, hypotheses, metrics, design, analysis plan and decision rules (draft) |
-| `src/offcal/` | Exact-evaluation core (`mdp`, `exact`, sparse storage in `sparse`), development MDP families (`families`), held-out families (`heldout`, `tictactoe`; exact values and coverage only), reference policies and coverage (`coverage`), seeded datasets (`data`), off-policy estimators (`ope`), the certifier interface (`benchmark`), certification methods (`certifiers`, `posterior`, `trackb`), environments rebuilt from published papers for anchor checks (`anchors`), experiment runner (`runner`) |
-| `docs/derivations.md` | Proofs: calibration of posterior bounds, including the finite-sample order-statistic rule |
-| `tests/` | Exact values checked against rational arithmetic, brute force, an independent solver and simulation; formal goodness-of-fit tests for the sampler; a simulation check of the main proposition |
-| `scripts/` | Reproduces the numbers quoted in the preregistration and in `docs/benchmarks.md` |
+| `PREREGISTRATION.md` | Question, metric, hypotheses and decision rules with their operating characteristics, families, methods, grid, analysis plan, change log |
+| `docs/derivations.md` | Proofs: calibration of the posterior bound (exact at finite $`M`$), selection bias, the ensemble's miss rate, the posterior under a misspecified prior; each with a numerical check |
+| `docs/development_study.md` | The development study: tables, figures, the scored theory prediction and its diagnostics |
+| `docs/suite.md`, `docs/datasheet.md` | The reusable calibration suite: plug in a certifier, get miss rate, power and calibration curves against exact truth; its data sheet |
 | `docs/anchors.md` | Each method checked against its published source |
-| `docs/hyperparameters.md` | The preregistered hyperparameter search on the development families |
-| `docs/pilot.md` | Development-family pilot (exploratory): design check and bound-miss rates of the Track A methods |
-| `docs/ROADMAP.md` | Planned increments, in order; the end product is a benchmark article |
+| `docs/pilot.md`, `docs/hyperparameters.md`, `docs/benchmarks.md` | Timing pilot, the hyperparameter search, speed of the exact core |
+| `src/offcal/` | Exact-evaluation core (`mdp`, `exact`, `sparse`), families (`families`, `heldout`, `tictactoe`, `linear`), coverage and reference policies (`coverage`), seeded datasets (`data`), off-policy estimators (`ope`), certifier interface (`benchmark`), methods (`certifiers`, `posterior`, `trackb`, `constructive`, `linear`), runner (`runner`), suite (`suite`), theory and prediction scoring (`theory`, `predictions`), result digests (`reproduce`) |
+| `tests/` | Exact values against rational arithmetic, brute force and an independent solver; sampler goodness-of-fit tests; method checks; a pinned digest of a small study run |
+| `scripts/` | Every number, table and figure; `run_suite.py` runs a new certifier on the suite |
+| `examples/` | A complete example certifier |
+| `kaggle/` | A notebook that runs the remaining parts on a GPU, with its steps |
 
 ## Reproducing
 
 ```bash
-python -m pip install -e ".[dev]"
-pytest
+python -m pip install -r requirements-lock.txt
+python -m pip install -e . --no-deps
+make test        # lint, types, tests
+make reproduce   # tests, the development study from its seeds (about 2.5 hours on 4 cores),
+                 # tables and figures, then a check against results/MANIFEST.sha256
 ```
+
+The remaining development runs can be made on a GPU in a Kaggle notebook, from the repository
+uploaded as a private dataset, resuming across sessions: see `kaggle/README.md`.
+
+Raw results are not committed. `results/MANIFEST.sha256` holds canonical digests of the raw files
+(timings dropped, nine significant digits), so a regenerated run can be checked against the one
+reported here.
 
 ## Ground rules for this repository
 
 Every number the study reports about a policy's value is computed exactly, by linear algebra or
 backward induction, and never estimated. No certification method is run on a held-out MDP family
 before the preregistration is frozen and dated. Every method gets the same datasets and the same
-hyperparameter-search budget. Negative and null results are reported in full. No data are
-committed; everything is regenerated from code and recorded seeds.
+hyperparameter-search budget. Negative and null results are reported in full. Analyses chosen
+after seeing results are labelled as such. No data are committed; everything is regenerated from
+code and recorded seeds.
 
 ## Licence
 
