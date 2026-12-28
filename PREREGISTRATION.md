@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | **0.13, draft, not frozen** |
+| Version | **0.14, draft, not frozen** |
 | Date of this draft | 2026-12-27 |
 | Author | Saad Qacif |
 | Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor checks are recorded (`docs/anchors.md`), (ii) the timing pilot of §7.1 has run on development families only, and (iii) the planted-bug check of §8a has been run on the certification code and its survivors examined. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
@@ -436,7 +436,8 @@ miss rate is the share of synthetic datasets whose ensemble bound at $`\delta'`$
 truth. For a target level $`\delta`$ the calibrated level is the largest $`\delta'`$ whose
 simulated miss rate is at most $`\delta`$, and the bound is the real ensemble's bound at that level
 (the ensemble's bound at any level comes from the same ten members). If no $`\delta'`$ qualifies,
-the method makes no claim. Because of its cost it is run with $`R = 200`$ datasets per cell. The
+the method makes no claim. Because of its cost it is run with $`R = 200`$ datasets per cell, every
+fifth replicate of the study's 1,000, so that they are shared with it. The
 expectation, which is not scored: where $`\hat M`$ is close to the true MDP (large $`n`$, high
 coverage) the miss rate comes close to $`\delta`$; where the data miss pairs that the candidate
 reaches, $`\hat M`$ has the same gaps as the data, the simulation cannot see the error they cause,
@@ -489,6 +490,22 @@ strength $`\alpha_0 \in \{0.1, 1, 10\}`$; $`\gamma \in \{0.8, 0.95\}`$; and Gaus
 noise with standard deviation 0.1 times the reward range. Prior misspecification (true transitions
 drawn with concentration 0.1 and 10 while the method assumes 1) is not an ablation but the two
 misspecified arms of H2, specified in §3.
+
+How the ablations are run on the development families (added in v0.14, with the development study
+in view). Each runs $`R = 200`$ datasets per cell, every fifth replicate of the main study's 1,000,
+so that every dataset, and every draw of F1, is shared with the main study and each ablation is
+compared with the main study dataset by dataset; at a rate of 0.05 a cell's Wilson half-width is
+then about 0.03, and pooled over a family's 24 cells about 0.006. In the data-reuse ablation the
+candidate is chosen on the whole dataset and every Track A method certifies on the whole dataset.
+In the prior-strength ablation method 6 runs with $`\alpha_0 = 0.1`$ and $`10`$. In the discount
+ablation every method runs at $`\gamma = 0.8`$ and $`0.95`$ with $`H = 50`$, with the reference
+policy, the behaviour policies and $`C^*`$ recomputed for the new discount, so the datasets differ
+from the main study's. In the reward-noise ablation the noise has standard deviation 0.1 times the
+range of one step's reward and is added to the logged rewards after the trajectories are drawn, so
+states and actions are the main study's; methods 5 to 8 and 10 use the known reward function and
+never read logged rewards, so their bounds cannot change (`tests/test_runner.py`), and only methods
+1, 2 and 4 are rerun. Methods keep their positions, and so their random streams, wherever an
+ablation keeps them.
 
 ## 7. Procedure
 
@@ -701,3 +718,10 @@ are brought forward so that they can be run on the development families before i
 hypothesis. This version was written while the development study was running: the rows of F3, F1
 and the first cell of F2 existed, and F3's miss rates had been looked at. No hypothesis, threshold
 or existing method changed.
+
+**0.14 (2026-12-28).** §6 states how the ablations are run on the development families: 200
+datasets per cell shared with the main study, the exact change each ablation makes, and why the
+reward-noise ablation reruns methods 1, 2 and 4 only. Written after the development study and
+method 11's run had been seen; it changes no hypothesis, threshold or main-study method. Method
+12's 200 datasets per cell are, likewise, every fifth replicate of the study's (§5a), so that they
+are shared with it.
