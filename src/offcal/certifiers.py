@@ -20,6 +20,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy import sparse, stats
 
+from . import backend
 from .benchmark import Problem
 from .data import Trajectories, transition_counts
 from .ope import cumulative_weights
@@ -170,7 +171,14 @@ def batched_values(kernels: np.ndarray, problem: Problem, pis: list[np.ndarray],
     the known reward function (expected reward c + K u under kernel K) and rho0.
 
     With ``shared_target`` every kernel backs up the mean of the ensemble's previous-step values
-    instead of its own (the shared-target ensemble of method 7)."""
+    instead of its own (the shared-target ensemble of method 7).
+
+    With OFFCAL_BACKEND set to a torch backend the same computation runs there, in float64, on
+    the same kernels (`offcal.backend`)."""
+    if backend.name() != "numpy":
+        return backend.batched_values_torch(kernels, problem.pair_reward, problem.entry_reward,
+                                            problem.rho0, problem.gamma, problem.horizon, pis,
+                                            shared_target)
     out = []
     R = problem.expected_reward(kernels)  # (B, S, A)
     for pi in pis:
