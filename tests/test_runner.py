@@ -157,3 +157,23 @@ def test_runner_serves_l1_with_fifty_draws_and_its_own_seeds():
     a = dataset("L1", 2, 0.5, 1, 200, 3, 1000)
     b = dataset("F1", 2, 0.5, 1, 200, 3, 1000)
     assert a.states.shape == b.states.shape and not np.array_equal(a.states, b.states)
+
+
+def test_ablation_options_leave_the_main_study_unchanged_and_act_as_stated():
+    from offcal.certifiers import ModelBootstrap
+
+    methods = [HCOPEStudentT(), ModelBootstrap(n_boot=50)]
+    base = run_dataset("F3", 3, 0.75, 1, 200, 4, 1000, methods)
+    again = run_dataset("F3", 3, 0.75, 1, 200, 4, 1000, methods, split=True, gamma=None,
+                        reward_noise=0.0)
+    assert [r["lb_0.05"] for r in base] == [r["lb_0.05"] for r in again]
+    noisy = run_dataset("F3", 3, 0.75, 1, 200, 4, 1000, methods, reward_noise=0.1)
+    # model-based methods use the known reward function, so logged-reward noise cannot move them
+    assert noisy[1]["lb_0.05"] == base[1]["lb_0.05"]
+    assert noisy[0]["lb_0.05"] != base[0]["lb_0.05"]
+    a = dataset("F3", 3, 0.75, 1, 200, 4, 1000)
+    b = dataset("F3", 3, 0.75, 1, 200, 4, 1000, reward_noise=0.1)
+    np.testing.assert_array_equal(a.states, b.states)
+    assert np.std(b.rewards - a.rewards) == pytest.approx(0.1 * 1.0, rel=0.05)  # F3 range is 1
+    g = run_dataset("F3", 3, 0.75, 1, 200, 4, 1000, methods, gamma=0.8)
+    assert g[0]["cstar"] != base[0]["cstar"]

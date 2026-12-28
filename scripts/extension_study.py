@@ -2,8 +2,10 @@
 
 Method 11 (uniform robust certificate) runs with R = 1,000 datasets per cell, method 12
 (simulation-calibrated ensemble) with R = 200, as §5a states. The datasets are the study's: the
-same seeds give the same data as scripts/dev_study.py for the same cell and replicate. Each
-method's random stream is that of position 0.
+same seeds give the same data as scripts/dev_study.py for the same cell and replicate. With
+R = 200 the replicates are every fifth one of the study's 1,000 (0, 5, ..., 995), so that every
+dataset, and for F1 and L1 every one of the 50 MDP draws, is shared with the study and the two
+can be compared dataset by dataset. Each method's random stream is that of position 0.
 
 Usage: python scripts/extension_study.py --method ensemble_calibrated --family F2 [--workers 4]
 """
@@ -37,10 +39,11 @@ def main():
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
     reps = METHODS[args.method][1]
+    stride = 1000 // reps  # replicates 0, stride, 2 stride, ... of the study's 1,000
     out = Path(args.out or f"results/raw/ext_{args.method}_{args.family}.csv")
     out.parent.mkdir(parents=True, exist_ok=True)
-    jobs = [(args.method, args.family, e, j, reps, r) for e in range(len(EPS_GRID))
-            for j in range(len(N_GRID)) for r in range(reps)]
+    jobs = [(args.method, args.family, e, j, 1000, r) for e in range(len(EPS_GRID))
+            for j in range(len(N_GRID)) for r in range(0, 1000, stride)]
     t0 = time.time()
     with Pool(args.workers) as pool, out.open("w", newline="") as fh:
         writer = None

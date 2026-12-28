@@ -17,7 +17,7 @@ from functools import cache
 import numpy as np
 from scipy import stats
 
-from .benchmark import candidate_policy, make_problem
+from .benchmark import candidate_policy, make_problem, realised_reward_range
 from .coverage import behaviour_policy, optimal_policy, reference_policy
 from .data import Trajectories, dataset_rng, sample_trajectories, transition_counts
 from .exact import (
@@ -38,9 +38,14 @@ Z = stats.norm.ppf(0.975)
 TIME_LIMIT = 60.0  # seconds per method and dataset (preregistration §8)
 
 
-def family_mdp(family: str, replicate: int, reps: int) -> tuple[FiniteMDP, int]:
+def family_mdp(family: str, replicate: int, reps: int,
+               gamma: float | None = None) -> tuple[FiniteMDP, int]:
     """The MDP for one replicate and its draw index (0 for fixed families). Random families
-    spread ``reps`` datasets over 50 draws: draw = replicate // (reps / 50)."""
+    spread ``reps`` datasets over 50 draws: draw = replicate // (reps / 50). ``gamma`` replaces
+    the discount (the discount ablation of preregistration §6), keeping everything else."""
+    if gamma is not None:
+        mdp, draw = family_mdp(family, replicate, reps)
+        return _with_gamma(mdp, gamma), draw
     if family == "F1":
         per_draw = max(reps // DRAWS, 1)
         draw = replicate // per_draw
@@ -53,6 +58,18 @@ def family_mdp(family: str, replicate: int, reps: int) -> tuple[FiniteMDP, int]:
         return _fixed(family), 0
     raise ValueError(f"unknown or held-out family {family!r}: the runner serves F1 to F3 and "
                      "L1 only")
+
+
+_GAMMA_CACHE: dict[tuple[int, float], FiniteMDP] = {}
+
+
+def _with_gamma(mdp: FiniteMDP, gamma: float) -> FiniteMDP:
+    key = (id(mdp), gamma)  # the base MDPs are cached, so identity is stable within a run
+    if key not in _GAMMA_CACHE:
+        _GAMMA_CACHE[key] = FiniteMDP(mdp.P, mdp.R, mdp.rho0, gamma, mdp.horizon, mdp.valid,
+                                      name=f"{mdp.name}[gamma={gamma:g}]",
+                                      entry_reward=mdp.entry_reward)
+    return _GAMMA_CACHE[key]
 
 
 @cache
@@ -92,19 +109,35 @@ def _facts(mdp: FiniteMDP) -> _MDPFacts:
 
 
 def dataset(family: str, eps_index: int, eps: float, n_index: int, n: int, replicate: int,
-            reps: int) -> Trajectories:
+            reps: int, gamma: float | None = None, reward_noise: float = 0.0) -> Trajectories:
     """The dataset of one replicate of one cell. Its seed is built from the family, the index of
     eps, the index of n and the replicate (preregistration §7.3), so datasets in different cells
-    are independent and a larger n is a fresh draw, not an extension of a smaller one."""
-    mdp, _ = family_mdp(family, replicate, reps)
+    are independent and a larger n is a fresh draw, not an extension of a smaller one.
+
+    ``reward_noise`` adds Gaussian noise with that standard deviation, as a fraction of the range
+    of one step's reward, to the logged rewards; the noise is drawn after the trajectories, so the
+    states and actions are those of the noise-free dataset with the same seed."""
+    mdp, _ = family_mdp(family, replicate, reps, gamma)
     pi_b = behaviour_policy(_facts(mdp).pi_ref, mdp, eps)
+    sd = 0.0
+    if reward_noise > 0:
+        lo, hi = realised_reward_range(mdp)
+        sd = reward_noise * (hi - lo)
     return sample_trajectories(mdp, pi_b, n, dataset_rng(DATA_ROOT, FAMILY_IDS[family],
-                                                         eps_index, n_index, replicate))
+                                                         eps_index, n_index, replicate),
+                               reward_noise=sd)
 
 
 def run_dataset(family: str, eps_index: int, eps: float, n_index: int, n: int, replicate: int,
-                reps: int, methods: list, deltas: Iterable[float] = DELTAS) -> list[dict]:
+                reps: int, methods: list, deltas: Iterable[float] = DELTAS,
+                split: bool = True, gamma: float | None = None,
+                reward_noise: float = 0.0) -> list[dict]:
     """All methods on one dataset; one row per method.
+
+    The keyword arguments are the ablations of preregistration §6: ``split=False`` chooses the
+    candidate on the whole dataset and gives Track A methods the whole dataset as their
+    certification data (data reuse); ``gamma`` replaces the discount; ``reward_noise`` adds noise
+    to the logged rewards (see :func:`dataset`). The defaults are the main study.
 
     Track A methods (with ``lower_bounds``) bound the improvement of the shared candidate. Track B
     methods (with ``fit``) return their own policy and bounds; their rows carry the improvement of
@@ -112,12 +145,12 @@ def run_dataset(family: str, eps_index: int, eps: float, n_index: int, n: int, r
     own guarantee is stated for (``rho_delta_true``).
     """
     deltas = np.asarray(tuple(deltas), dtype=np.float64)
-    mdp, draw = family_mdp(family, replicate, reps)
+    mdp, draw = family_mdp(family, replicate, reps, gamma)
     facts = _facts(mdp)
     pi_b = behaviour_policy(facts.pi_ref, mdp, eps)
     fid = FAMILY_IDS[family]
-    data = dataset(family, eps_index, eps, n_index, n, replicate, reps)
-    cand, cert = data.split(0.5)
+    data = dataset(family, eps_index, eps, n_index, n, replicate, reps, gamma, reward_noise)
+    cand, cert = data.split(0.5) if split else (data, data)
     problem = make_problem(mdp, pi_b)
     pi_c = candidate_policy(problem, cand)
     delta_true = policy_value(mdp, pi_c) - policy_value(mdp, pi_b)
