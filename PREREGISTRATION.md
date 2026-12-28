@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | **0.14, draft, not frozen** |
+| Version | **0.15, draft, not frozen** |
 | Date of this draft | 2026-12-27 |
 | Author | Saad Qacif |
 | Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor checks are recorded (`docs/anchors.md`), (ii) the timing pilot of §7.1 has run on development families only, and (iii) the planted-bug check of §8a has been run on the certification code and its survivors examined. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
@@ -555,6 +555,19 @@ $`n`$. Each method's own randomness comes from a second root with the same keys 
 index. For F1, G3 and G6 the 50 MDP draws are seeded by draw index alone and shared by every cell;
 for G4 each dataset's MDP is seeded with the dataset's own keys (§3).
 
+**Compute backend** (added in v0.15). The batched exact evaluations of methods 5 to 7, which take
+most of the run time, may run on a GPU through PyTorch instead of numpy (`offcal.backend`). Every
+random draw (datasets, bootstrap resamples, posterior kernels) is still made by numpy on the CPU
+from the generators of this section, so the draws are identical whatever the backend; only the
+arithmetic of the evaluation moves, in float64, and its results agree with numpy's to rounding.
+Before the change was used, the PyTorch path was checked against finished numpy results: on 24
+datasets from three finished parts every bound agreed to within $`1.2 \times 10^{-15}`$ of the
+value range and no certification or miss changed (`scripts/check_backend.py`), and 200 datasets of
+the linear family's first cell, rerun through it, gave rows whose canonical digest equals that of
+the finished numpy rows. Every part records
+the backend it ran on (`results/raw/<part>.backend`), and a run may be split across sessions and
+machines, resuming dataset by dataset (`offcal.parts`).
+
 ### 7.4 Held-out run
 
 The held-out run is made once, in full, after the v1.0 tag. Every cell and every method is
@@ -725,3 +738,6 @@ reward-noise ablation reruns methods 1, 2 and 4 only. Written after the developm
 method 11's run had been seen; it changes no hypothesis, threshold or main-study method. Method
 12's 200 datasets per cell are, likewise, every fifth replicate of the study's (§5a), so that they
 are shared with it.
+
+**0.15 (2026-12-28).** §7.3 allows the batched evaluations to run on a GPU, with the random draws
+unchanged, and records the check of the GPU path against finished results. Nothing else changes.
