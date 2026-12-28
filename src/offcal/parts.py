@@ -171,8 +171,13 @@ def done_jobs(path: Path) -> set[tuple[str, str, str]]:
     return keep
 
 
-def _init_worker(env: dict) -> None:
+def _init_worker(env: dict, counter) -> None:
+    """Give each worker the parent's settings and, with several GPUs, the next GPU in turn."""
     os.environ.update(env)
+    with counter.get_lock():
+        index = counter.value
+        counter.value += 1
+    os.environ["OFFCAL_CUDA_DEVICE"] = str(index % max(int(env.get("OFFCAL_N_GPU", "1")), 1))
 
 
 def _work(args):
@@ -199,6 +204,8 @@ def run_part(part: Part | str, out_dir: str | Path = "results/raw", workers: int
     todo = [job for job in part.jobs() if _job_key(*job) not in have]
     from . import backend
 
+    backend.name.cache_clear()  # the setting may have changed since the last part
+    backend.device.cache_clear()
     with (out / f"{part.name}.backend").open("a") as fh:  # one line per session that ran it
         fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime())} UTC  "
                  f"{backend.describe()}  workers={workers}  start={len(have)}\n")
@@ -209,7 +216,8 @@ def run_part(part: Part | str, out_dir: str | Path = "results/raw", workers: int
         with path.open(newline="") as fh:
             header = next(csv.reader(fh))
     t0 = time.time()
-    env = {k: v for k, v in os.environ.items() if k.startswith(("OFFCAL_", "OMP_"))}
+    env = {k: v for k, v in os.environ.items()
+           if k.startswith(("OFFCAL_", "OMP_")) and k != "OFFCAL_CUDA_DEVICE"}
 
     def results() -> Iterator:
         if workers <= 1:
@@ -217,7 +225,8 @@ def run_part(part: Part | str, out_dir: str | Path = "results/raw", workers: int
                 yield job, run_job(part, job)
             return
         ctx = get_context("spawn")  # safe with CUDA in the workers
-        with ctx.Pool(workers, initializer=_init_worker, initargs=(env,)) as pool:
+        counter = ctx.Value("i", 0)
+        with ctx.Pool(workers, initializer=_init_worker, initargs=(env, counter)) as pool:
             yield from pool.imap_unordered(_work, [(part, job) for job in todo], chunksize=1)
 
     finished = 0
@@ -244,3 +253,41 @@ def run_part(part: Part | str, out_dir: str | Path = "results/raw", workers: int
         log(f"{part.name}: complete, {time.time() - t0:.0f} s")
         return True
     return False
+
+
+def kind(part: Part | str) -> str:
+    """The method set of a part: parts of one kind cost the same per dataset on a backend."""
+    return (PARTS[part] if isinstance(part, str) else part).methods
+
+
+def uses_batched_values(key: str) -> bool:
+    """Whether a method set spends its time in the batched evaluation that a GPU can take."""
+    return key in ("study", "study_l1", "track_a") or key.startswith("posterior_a")
+
+
+def time_backends(part: Part | str, backends: tuple[str, ...], workers: int,
+                  per_n: int = 6, scratch: str | Path = "/tmp/offcal_timing") -> dict:
+    """Datasets per second of ``part`` on each backend, from ``per_n`` datasets at each sample
+    size (the cost grows with n), run with ``workers`` processes into a scratch folder that is
+    then discarded. The rows are the part's own, so the timing is that of the real work."""
+    import shutil
+
+    part = PARTS[part] if isinstance(part, str) else part
+    e = part.eps_indices[-1]
+    reps = part.replicates[:per_n]
+    sample = Part(f"timing_{part.name}", part.family, (e,), reps, part.methods, part.options)
+    rates = {}
+    saved = os.environ.get("OFFCAL_BACKEND")
+    for b in backends:
+        out = Path(scratch) / b
+        shutil.rmtree(out, ignore_errors=True)
+        os.environ["OFFCAL_BACKEND"] = b
+        t0 = time.time()
+        run_part(sample, out, workers, log=lambda s: None)
+        rates[b] = len(sample.jobs()) / (time.time() - t0)
+        shutil.rmtree(out, ignore_errors=True)
+    if saved is None:
+        os.environ.pop("OFFCAL_BACKEND", None)
+    else:
+        os.environ["OFFCAL_BACKEND"] = saved
+    return rates

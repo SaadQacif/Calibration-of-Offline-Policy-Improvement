@@ -60,3 +60,30 @@ def test_deadline_stops_with_finished_datasets_saved(tmp_path):
     assert not run_part(part, tmp_path, deadline=0.0, log=lambda s: None)
     assert len(done_jobs(tmp_path / "tiny.csv")) == 1
     assert run_part(part, tmp_path, log=lambda s: None)
+
+
+def test_workers_take_the_gpus_in_turn(monkeypatch):
+    import multiprocessing
+    import os
+
+    from offcal.parts import _init_worker
+
+    counter = multiprocessing.get_context("spawn").Value("i", 0)
+    seen = []
+    for _ in range(5):
+        _init_worker({"OFFCAL_N_GPU": "2"}, counter)
+        seen.append(os.environ["OFFCAL_CUDA_DEVICE"])
+    monkeypatch.delenv("OFFCAL_CUDA_DEVICE")
+    monkeypatch.delenv("OFFCAL_N_GPU")
+    assert seen == ["0", "1", "0", "1", "0"]
+
+
+def test_time_backends_reports_a_rate_per_backend(tmp_path):
+    from offcal.parts import time_backends, uses_batched_values
+
+    part = Part("tiny", "F3", (5,), (0, 1), "is_methods")
+    rates = time_backends(part, ("numpy",), workers=2, per_n=1, scratch=tmp_path)
+    assert set(rates) == {"numpy"} and rates["numpy"] > 0
+    assert not list(tmp_path.glob("numpy/*"))
+    assert uses_batched_values("study_l1") and uses_batched_values("posterior_a10")
+    assert not uses_batched_values("ensemble_calibrated")

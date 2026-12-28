@@ -9,7 +9,12 @@ floating-point rounding (summation order differs), which `tests/test_backend.py`
 
 The backend is chosen by the environment variable OFFCAL_BACKEND, read once per process, so that
 worker processes inherit it: "numpy" (default), "torch" (CUDA if available, else CPU),
-"torch-cuda" or "torch-cpu".
+"torch-cuda" or "torch-cpu". With several GPUs, OFFCAL_N_GPU makes `offcal.parts` give its worker
+processes the GPUs in turn.
+
+Whether the GPU is faster depends on the GPU: the evaluation is in float64, and a GPU built for
+single precision (such as the T4) is slow at it. `offcal.parts.time_backends` measures both on
+the machine at hand, so that each kind of part can use the faster.
 """
 
 from __future__ import annotations
@@ -40,7 +45,10 @@ def device():
     if name() == "torch-cuda" or (name() == "torch" and torch.cuda.is_available()):
         if not torch.cuda.is_available():
             raise RuntimeError("OFFCAL_BACKEND=torch-cuda but no CUDA device is available")
-        return torch.device("cuda")
+        # OFFCAL_CUDA_DEVICE spreads worker processes over several GPUs (offcal.parts); the
+        # device only changes where the arithmetic runs, never a random draw
+        index = int(os.environ.get("OFFCAL_CUDA_DEVICE", "0")) % torch.cuda.device_count()
+        return torch.device(f"cuda:{index}")
     torch.set_num_threads(int(os.environ.get("OFFCAL_TORCH_THREADS", "1")))
     return torch.device("cpu")
 
