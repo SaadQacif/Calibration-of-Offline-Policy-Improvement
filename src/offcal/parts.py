@@ -149,7 +149,8 @@ def _row_key(row: dict) -> tuple[str, str, str]:
 def done_jobs(path: Path) -> set[tuple[str, str, str]]:
     """Keys of the datasets fully written in the file. A write cut off by a crash can leave a
     torn last line and, before it, only some of the last dataset's rows; both are removed from
-    the file, so every dataset in it is complete."""
+    the file, so every dataset in it is complete. The file is rewritten byte for byte
+    (newline=""), so that on Windows its line endings stay as the csv writer made them."""
     if not path.exists() or path.stat().st_size == 0:
         return set()
     data = path.read_bytes()
@@ -157,7 +158,7 @@ def done_jobs(path: Path) -> set[tuple[str, str, str]]:
         data = data[: data.rfind(b"\n") + 1]
     lines = data.decode().splitlines(keepends=True)
     if len(lines) <= 1:
-        path.write_text("".join(lines))
+        path.write_text("".join(lines), newline="")
         return set()
     rows = list(csv.DictReader(io.StringIO("".join(lines))))
     counts: dict[tuple[str, str, str], int] = {}
@@ -167,7 +168,7 @@ def done_jobs(path: Path) -> set[tuple[str, str, str]]:
     keep = {k for k, c in counts.items() if c == full}
     if len(keep) < len(counts) or not path.read_bytes().endswith(b"\n"):
         body = [line for line, r in zip(lines[1:], rows, strict=True) if _row_key(r) in keep]
-        path.write_text(lines[0] + "".join(body))
+        path.write_text(lines[0] + "".join(body), newline="")
     return keep
 
 
