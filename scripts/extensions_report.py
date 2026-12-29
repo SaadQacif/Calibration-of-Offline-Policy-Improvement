@@ -29,6 +29,22 @@ def finished(pattern):
             if Path(p).with_suffix(".done").exists() or Path(p).name in single]
 
 
+def retimed(rows, pattern):
+    """Rows of a part with any datasets rerun to time them (``<part>.retimed.csv``) put in place:
+    a dataset that went over the 60 s limit of preregistration §8 on the machine that ran it is
+    rerun on the reference machine from the same seeds, and its bounds must agree."""
+    out = list(rows)
+    for path in sorted(glob.glob(str(RAW / pattern))):
+        new = {(r["family"], r["eps"], r["n"], r["replicate"], r["method"]): r
+               for r in load([path])}
+        for i, r in enumerate(out):
+            k = (r["family"], r["eps"], r["n"], r["replicate"], r["method"])
+            if k in new:
+                assert abs(new[k]["lb_0.05"] - r["lb_0.05"]) <= 1e-9 * r["value_range"]
+                out[i] = new[k]
+    return out
+
+
 def line(label, rs):
     (s,) = summarise(rs, keys=("method",))
     cert = [r for r in rs if r["lb_0.05"] > 0]
@@ -53,7 +69,8 @@ def main():
             print(line(LABEL["robust_model"] + " (10), split candidate",
                        [r for r in dev if r["family"] == f and r["method"] == "robust_model"]))
             print(line(LABEL["robust_uniform"], [r for r in ext11 if r["family"] == f]))
-    ext12 = load(finished("ext_ensemble_calibrated_*.csv"))
+    ext12_raw = load(finished("ext_ensemble_calibrated_*.csv"))
+    ext12 = retimed(ext12_raw, "ext_ensemble_calibrated_*.retimed.csv")
     if ext12:
         print("\n## Method 12 against the ensemble it calibrates (the same 200 datasets per cell, "
               "every fifth replicate of the study)\n")
@@ -61,10 +78,20 @@ def main():
         for f in sorted({r["family"] for r in ext12}):
             base = [r for r in (lin if f == "L1" else dev) if r["family"] == f
                     and r["method"] == "ensemble_independent" and r["replicate"] % 5 == 0]
-            mine = [r for r in ext12 if r["family"] == f]
-            print(f"\n**{f}**\n\n{HEAD}")
+            eps = {r["eps"] for r in base}
+            mine = [r for r in ext12 if r["family"] == f and r["eps"] in eps]
+            raw = [r for r in ext12_raw if r["family"] == f and r["eps"] in eps]
+            note = "" if len(eps) == 6 else f" (eps in {sorted(eps)}, where the study has run)"
+            print(f"\n**{f}**{note}\n\n{HEAD}")
             print(line(LABEL["ensemble_independent"], base))
             print(line(LABEL["ensemble_calibrated"], mine))
+            n_fail = sum(r["failed"] for r in raw)
+            if n_fail:
+                print(line(LABEL["ensemble_calibrated"] + ", time-outs as failures", raw))
+                print(f"\n{n_fail} datasets went over the 60 s limit on the machine that ran "
+                      "them and were rerun to time them; the second line counts them as no "
+                      "claim. Counted as misses instead, the miss rate is "
+                      f"{summarise(raw, keys=('method',), failures='claim')[0]['bmr']:.3f}.")
             cells = summarise(mine, keys=("eps", "n"))
             above = sum(c["bmr_lo"] > 0.05 for c in cells)
             print(f"\nCells with Wilson lower bound above 0.05: {above} of {len(cells)}; "

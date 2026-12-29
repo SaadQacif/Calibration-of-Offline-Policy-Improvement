@@ -14,8 +14,13 @@ export MKL_NUM_THREADS := 1
 DEV := $(RAW)/dev_F1.csv $(RAW)/dev_F3.csv $(foreach e,0 1 2 3 4 5,$(RAW)/dev_F2_e$(e).csv)
 FIGS := docs/figures/calibration.svg docs/figures/miss_vs_coverage.svg docs/figures/t2_prediction.svg
 TABLES := results/dev_tables.md results/t2_score.md results/t2_diagnostics.md
+# exploratory parts (preregistration §5a and §6), run resumably by scripts/run_parts.py
+ABL := $(foreach a,noise alpha0.1 alpha10 reuse gamma0.8 gamma0.95,$(foreach f,F1 F2 F3,$(RAW)/abl_$(a)_$(f).csv))
+EXT := $(foreach f,F1 F2 F3,$(RAW)/ext_robust_uniform_$(f).csv) \
+       $(foreach f,F1 F2 F3 L1,$(RAW)/ext_ensemble_calibrated_$(f).csv)
+EXT_TABLES := results/ablations.md results/extensions.md
 
-.PHONY: reproduce test study tables figures paper manifest check clean-raw
+.PHONY: reproduce test study tables figures paper manifest check clean-raw extensions
 
 reproduce: test study tables figures check
 
@@ -43,6 +48,19 @@ results/t2_score.md: $(DEV)
 results/t2_diagnostics.md: $(DEV)
 	$(PY) scripts/t2_diagnostics.py $(DEV) > $@
 
+# the exploratory parts; a dataset that went over the time limit only on a slower machine is
+# retimed here from the same seeds (scripts/retime.py)
+$(ABL) $(EXT): $(RAW)/%.csv:
+	$(PY) scripts/run_parts.py $* --workers $(WORKERS)
+
+extensions: $(EXT_TABLES)
+
+results/ablations.md: $(DEV) $(ABL)
+	$(PY) scripts/ablations_report.py > $@
+
+results/extensions.md: $(DEV) $(EXT)
+	$(PY) scripts/extensions_report.py > $@
+
 figures: $(DEV)
 	$(PY) scripts/figures.py $(DEV)
 
@@ -53,7 +71,8 @@ paper: figures
 
 # rewrite the manifest from the current files (only after a run that is meant to be the record)
 manifest:
-	$(PY) scripts/manifest.py $(DEV) $(TABLES) $(FIGS)
+	$(PY) scripts/manifest.py $(DEV) $(TABLES) $(FIGS) $(ABL) $(EXT) $(EXT_TABLES) \
+		$(RAW)/ext_ensemble_calibrated_L1.retimed.csv
 
 check:
 	$(PY) scripts/manifest.py --check
