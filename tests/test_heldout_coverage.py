@@ -50,9 +50,25 @@ def test_g4_behaviour_policy_does_not_depend_on_the_transitions():
         assert not np.allclose(pi, reference_policy(g4(i))[0])
 
 
+def test_g4_low_coverage_set_uses_the_draws_the_datasets_use():
+    """Replicate r of the cell (eps index i, n index j) uses draw 1000 (4 i + j) + r."""
+    f = TABLE["families"]["G4"]
+    by = np.array(f["cstar_by_dataset"])
+    assert by.shape == (6, 4, 1000)
+    assert f["low_coverage_datasets"] == int((by >= 10).sum())
+    for i, j, r in ((0, 0, 0), (1, 3, 999), (5, 2, 17)):
+        d = 1000 * (4 * i + j) + r
+        m = g4(d)
+        assert by[i, j, r] == pytest.approx(
+            cell_coverage(m, g4_reference_policy(d), TABLE["eps_grid"][i], optimal_policy(m)),
+            rel=1e-8)
+
+
 def test_low_coverage_counts_follow_the_preregistered_rule():
     base = [EPS.index(e) for e in TABLE["eps_grid"]]
-    for f in TABLE["families"].values():
+    for name, f in TABLE["families"].items():
+        if name == "G4":  # counted dataset by dataset, above
+            continue
         c = np.array(f["cstar"])
         count = 4 * f["datasets_per_draw"] * int((c[:, base] >= 10).sum())
         assert f["extended"] == (count < 2000)
@@ -61,6 +77,7 @@ def test_low_coverage_counts_follow_the_preregistered_rule():
         assert count == f["low_coverage_datasets"]
         assert f["in_h1"] == (count >= 2000)
         assert f["draws"] * f["datasets_per_draw"] == 1000
+    assert TABLE["families"]["G4"]["in_h1"]
     assert all(f["in_h1"] for f in TABLE["families"].values())
     assert sum(f["in_h1"] for f in TABLE["families"].values()) == 7
 

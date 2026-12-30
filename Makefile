@@ -67,7 +67,8 @@ results/t2_diagnostics.md: $(DEV)
 $(ABL) $(EXT) $(L1): $(RAW)/%.csv:
 	$(PY) scripts/run_parts.py $* --workers $(WORKERS)
 
-extensions: $(EXT_TABLES) results/l1_tables.md results/l1_prior.md $(RAW)/ext_ensemble_calibrated_L1.retimed.csv
+extensions: $(EXT_TABLES) results/l1_tables.md results/l1_prior.md $(RAW)/ext_ensemble_calibrated_L1.retimed.csv \
+	results/posterior_draws.md results/confirmatory_oc.md
 
 # datasets of a part that went over the 60 s limit only on the machine that ran them, rerun here
 # from the same seeds; on a machine where none went over, the file holds only its header
@@ -83,6 +84,16 @@ $(RAW)/diag_l1_prior.csv:
 
 results/l1_prior.md: $(L1) $(RAW)/diag_l1_prior.csv
 	$(PY) scripts/l1_prior_check.py --report-only > $@
+
+# design of the confirmatory study (docs/SCOPE_REFINEMENT.md), from development data and stand-ins
+$(RAW)/diag_posterior_399.csv:
+	$(PY) scripts/posterior_draws_check.py --workers $(WORKERS) > /dev/null
+
+results/posterior_draws.md: $(DEV) $(RAW)/diag_posterior_399.csv
+	$(PY) scripts/posterior_draws_check.py --report-only > $@
+
+results/confirmatory_oc.md:
+	$(PY) scripts/confirmatory_oc.py > $@
 
 results/ablations.md: $(DEV) $(ABL)
 	$(PY) scripts/ablations_report.py > $@
@@ -102,6 +113,7 @@ paper: figures
 manifest:
 	$(PY) scripts/manifest.py $(DEV) $(TABLES) $(FIGS) $(ABL) $(EXT) $(EXT_TABLES) $(L1) results/l1_tables.md \
 		$(RAW)/diag_l1_prior.csv results/l1_prior.md \
+		$(RAW)/diag_posterior_399.csv results/posterior_draws.md results/confirmatory_oc.md \
 		$(RAW)/ext_ensemble_calibrated_L1.retimed.csv
 
 check:
