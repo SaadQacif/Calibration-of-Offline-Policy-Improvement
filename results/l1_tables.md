@@ -82,7 +82,7 @@ A dataset's split misses support when the candidate reaches a state-action pair 
 ## Policies chosen by the methods themselves
 
 Shared candidate: J(pi) < J(pi_b) in 0 of 24000 [0.0000, 0.0002]; mean Delta / value range 0.3927
-SPIBB: J(pi) < J(pi_b) in 0 of 24000 [0.0000, 0.0002]; mean Delta / value range 0.3805; certified 0, mean Delta / value range of the certified nan
+SPIBB: J(pi) < J(pi_b) in 0 of 24000 [0.0000, 0.0002]; mean Delta / value range 0.3805; certified 0, mean Delta / value range of the certified --
 Robust uniform: J(pi) < J(pi_b) in 0 of 24000 [0.0000, 0.0002]; mean Delta / value range 0.4002; certified 2024, mean Delta / value range of the certified 0.4503
 
 ## Calibration at every nominal level, pooled

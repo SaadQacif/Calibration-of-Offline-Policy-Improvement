@@ -1,7 +1,12 @@
-# One-command reproduction (roadmap step 16). `make reproduce` runs the tests, regenerates every
-# raw result of the development study from its seeds, rebuilds the tables and figures, and checks
-# every file against results/MANIFEST.sha256. The development study takes about 2.5 hours on
-# 4 cores; WORKERS sets the number of processes.
+# One-command reproduction (roadmap step 16).
+#   make reproduce-dev     every development result from its seeds: the main study on F1 to F3,
+#                          the linear family, the ablations, methods 11 and 12, the L1 prior check,
+#                          and their tables and figures (about 30 hours on 4 cores)
+#   make reproduce-paper   the paper from those results
+#   make verify-artifacts  every file against results/MANIFEST.sha256
+#   make reproduce         all of the above, after the tests
+# The held-out run gets its own target when the preregistration is frozen. WORKERS sets the number
+# of processes.
 
 PY ?= python
 WORKERS ?= 4
@@ -22,9 +27,16 @@ EXT_TABLES := results/ablations.md results/extensions.md
 # the linear family L1 (preregistration §5a), one part per behaviour mix
 L1 := $(foreach e,0 1 2 3 4 5,$(RAW)/dev_L1_e$(e).csv)
 
-.PHONY: reproduce test study tables figures paper manifest check clean-raw extensions
+.PHONY: reproduce reproduce-dev reproduce-paper verify-artifacts test study tables figures paper \
+	manifest check clean-raw extensions
 
-reproduce: test study tables figures check
+reproduce: test reproduce-dev reproduce-paper verify-artifacts
+
+reproduce-dev: study tables figures extensions
+
+reproduce-paper: paper
+
+verify-artifacts: check
 
 test:
 	ruff check .
@@ -55,7 +67,12 @@ results/t2_diagnostics.md: $(DEV)
 $(ABL) $(EXT) $(L1): $(RAW)/%.csv:
 	$(PY) scripts/run_parts.py $* --workers $(WORKERS)
 
-extensions: $(EXT_TABLES) results/l1_tables.md results/l1_prior.md
+extensions: $(EXT_TABLES) results/l1_tables.md results/l1_prior.md $(RAW)/ext_ensemble_calibrated_L1.retimed.csv
+
+# datasets of a part that went over the 60 s limit only on the machine that ran them, rerun here
+# from the same seeds; on a machine where none went over, the file holds only its header
+$(RAW)/ext_ensemble_calibrated_L1.retimed.csv: $(RAW)/ext_ensemble_calibrated_L1.csv
+	$(PY) scripts/retime.py ext_ensemble_calibrated_L1 --workers $(WORKERS)
 
 results/l1_tables.md: $(L1)
 	$(PY) scripts/l1_report.py $(L1) > $@

@@ -17,7 +17,7 @@ import csv
 import io
 import os
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass, field
 from multiprocessing import get_context
 from pathlib import Path
@@ -146,30 +146,59 @@ def _row_key(row: dict) -> tuple[str, str, str]:
     return tuple(repr(float(row[k])) for k in KEY)  # type: ignore[return-value]
 
 
-def done_jobs(path: Path) -> set[tuple[str, str, str]]:
-    """Keys of the datasets fully written in the file. A write cut off by a crash can leave a
-    torn last line and, before it, only some of the last dataset's rows; both are removed from
-    the file, so every dataset in it is complete. The file is rewritten byte for byte
-    (newline=""), so that on Windows its line endings stay as the csv writer made them."""
+def expected_methods(part: Part) -> tuple[str, ...]:
+    """The method names that every dataset of the part writes one row for."""
+    return tuple(m.name for m in _methods(part.methods) if not isinstance(m, _Skip))
+
+
+def done_jobs(path: Path, expected: Collection[str]) -> set[tuple[str, str, str]]:
+    """Keys of the datasets fully written in the file: those with exactly one row for each
+    method in ``expected``. A write cut off by a crash can leave a torn last line and, before it,
+    only some of the last dataset's rows; both are removed from the file, so every dataset left in
+    it is complete. A dataset with two rows for one method cannot come from a correct run and
+    raises an error rather than being dropped. The file is rewritten byte for byte (newline=""),
+    so that on Windows its line endings stay as the csv writer made them."""
+    want = sorted(expected)
+    if len(set(want)) != len(want):
+        raise ValueError(f"expected methods are not distinct: {want}")
     if not path.exists() or path.stat().st_size == 0:
         return set()
     data = path.read_bytes()
-    if not data.endswith(b"\n"):
+    torn = not data.endswith(b"\n")
+    if torn:
         data = data[: data.rfind(b"\n") + 1]
     lines = data.decode().splitlines(keepends=True)
     if len(lines) <= 1:
         path.write_text("".join(lines), newline="")
         return set()
     rows = list(csv.DictReader(io.StringIO("".join(lines))))
-    counts: dict[tuple[str, str, str], int] = {}
+    methods: dict[tuple[str, str, str], list[str]] = {}
     for r in rows:
-        counts[_row_key(r)] = counts.get(_row_key(r), 0) + 1
-    full = max(counts.values())
-    keep = {k for k, c in counts.items() if c == full}
-    if len(keep) < len(counts) or not path.read_bytes().endswith(b"\n"):
+        methods.setdefault(_row_key(r), []).append(r["method"])
+    for k, ms in methods.items():
+        if len(set(ms)) != len(ms):
+            raise ValueError(f"{path}: dataset {k} has duplicate rows for {sorted(ms)}")
+    keep = {k for k, ms in methods.items() if sorted(ms) == want}
+    if len(keep) < len(methods) or torn:
         body = [line for line, r in zip(lines[1:], rows, strict=True) if _row_key(r) in keep]
         path.write_text(lines[0] + "".join(body), newline="")
     return keep
+
+
+def check_done(part: Part, out_dir: str | Path = "results/raw") -> bool:
+    """True when the part's .done marker exists and names the canonical digest of its file; an
+    existing marker that does not match the file raises an error."""
+    from .reproduce import file_digest
+
+    out = Path(out_dir)
+    marker = out / f"{part.name}.done"
+    if not marker.exists():
+        return False
+    want = marker.read_text().strip()
+    have = f"canonical:{file_digest(out / f'{part.name}.csv')}"
+    if want != have:
+        raise ValueError(f"{marker} says {want} but the file's digest is {have}")
+    return True
 
 
 def _init_worker(env: dict, counter) -> None:
@@ -199,9 +228,10 @@ def run_part(part: Part | str, out_dir: str | Path = "results/raw", workers: int
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"{part.name}.csv"
     done_marker = out / f"{part.name}.done"
-    if done_marker.exists():
+    if check_done(part, out):
         return True
-    have = done_jobs(path)
+    expected = expected_methods(part)
+    have = done_jobs(path, expected)
     todo = [job for job in part.jobs() if _job_key(*job) not in have]
     from . import backend
 
@@ -249,7 +279,7 @@ def run_part(part: Part | str, out_dir: str | Path = "results/raw", workers: int
             if deadline is not None and time.time() > deadline:
                 log(f"{part.name}: stopping at the deadline; finished datasets are saved")
                 return False
-    if len(done_jobs(path)) == len(part.jobs()):
+    if len(done_jobs(path, expected)) == len(part.jobs()):
         done_marker.write_text(f"canonical:{file_digest(path)}\n")
         log(f"{part.name}: complete, {time.time() - t0:.0f} s")
         return True

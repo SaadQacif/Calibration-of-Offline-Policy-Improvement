@@ -86,3 +86,27 @@ def test_proposition_2_holds_by_simulation():
     assert abs(below / reps - target) < 4 * se
     assert false_impr / reps < target + 4 * se
     assert false_impr > 0 and 0.1 < certified / reps < 0.9
+
+
+def test_order_statistic_index_is_exact_at_boundaries():
+    import math
+    from fractions import Fraction
+
+    # a level just below a multiple of 1 / (M + 1) gives the rank below it
+    below = math.nextafter(0.05, 0.0)
+    assert Fraction(repr(below)) * 2000 < 100
+    assert order_statistic_index(below, 1999) == 99
+    assert order_statistic_index(math.nextafter(0.05, 1.0), 1999) == 100
+    assert order_statistic_index(0.0499999999995, 1999) == 99
+    # the largest level below 1 stays inside the sample
+    top = math.nextafter(1.0, 0.0)
+    for m in (1, 2, 19, 1999, 2000, 10**6):
+        assert 0 <= order_statistic_index(top, m) <= m
+        assert 0 <= order_statistic_index(5e-324, m) <= m
+    # every level the study uses, against exact arithmetic, for every M up to 5000
+    for d in (0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3):
+        q = Fraction(repr(d))
+        for m in range(1, 5001):
+            assert order_statistic_index(d, m) == math.floor(q * (m + 1))
+    with pytest.raises(ValueError):
+        order_statistic_index(0.05, 0)

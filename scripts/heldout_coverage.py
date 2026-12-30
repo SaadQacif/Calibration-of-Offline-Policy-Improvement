@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from offcal.coverage import cell_coverage, optimal_policy, reference_policy
-from offcal.heldout import g2, g3, g4, g5, g6, g7
+from offcal.heldout import g2, g3, g4, g4_reference_policy, g5, g6, g7
 from offcal.tictactoe import tictactoe_mdp
 
 EPS_GRID = (0.0, 0.25, 0.5, 0.75, 0.9, 1.0)
@@ -29,8 +29,13 @@ LOW, MINIMUM = 10.0, 2000
 OUT = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "heldout_coverage.json"
 
 
-def coverage_row(mdp, eps_values):
-    pi_ref, temperature = reference_policy(mdp)
+def coverage_row(mdp, eps_values, pi_ref=None):
+    """C* at each eps; pi_ref is the family's reference policy (G4 has its own, drawn
+    independently of the transitions; every other family uses the softmax reference policy)."""
+    if pi_ref is None:
+        pi_ref, temperature = reference_policy(mdp)
+    else:
+        temperature = float("nan")
     pi_star = optimal_policy(mdp)
     return temperature, [cell_coverage(mdp, pi_ref, e, pi_star) for e in eps_values]
 
@@ -47,7 +52,7 @@ def main():
         "G1": ([tictactoe_mdp()], R),
         "G2": ([g2()], R),
         "G3": ([g3(i) for i in range(DRAWS)], R // DRAWS),
-        "G4": ([g4(i) for i in range(R)], 1),
+        "G4": ([(g4(i), g4_reference_policy(i)) for i in range(R)], 1),
         "G5": ([g5()], R),
         "G6": ([g6(i) for i in range(DRAWS)], R // DRAWS),
         "G7": ([g7()], R),
@@ -55,7 +60,8 @@ def main():
     table = {"eps_grid": list(EPS_GRID), "extension": list(EXTENSION), "low": LOW,
              "minimum": MINIMUM, "families": {}}
     for name, (mdps, per_draw) in specs.items():
-        rows = [coverage_row(m, eps_all) for m in mdps]
+        rows = [coverage_row(m[0], eps_all, m[1]) if isinstance(m, tuple)
+                else coverage_row(m, eps_all) for m in mdps]
         cstar = np.array([r for _, r in rows])
         count = low_count(cstar[:, base], per_draw)
         extended = count < MINIMUM

@@ -62,6 +62,20 @@ def test_candidate_never_picks_an_untried_action_when_a_tried_one_exists():
     np.testing.assert_allclose(pi_c[5], [0.5, 0.5])  # nothing tried: tie split uniformly
 
 
+def test_candidate_keeps_to_tried_actions_when_their_value_equals_the_floor():
+    """One state, two actions, zero reward everywhere, data on the first action only: the tried
+    action's value equals the floor given to untried pairs, and the tie must not give the untried
+    action any weight (for gamma < 1 and for gamma = 1)."""
+    from offcal.mdp import FiniteMDP
+
+    for gamma, H in ((0.9, 5), (1.0, 5)):
+        m = FiniteMDP(np.ones((1, 2, 1)), np.zeros((1, 2)), np.ones(1), gamma, H)
+        pr = make_problem(m, np.array([[1.0, 0.0]]))
+        d = Trajectories(np.zeros((3, H + 1), dtype=int), np.zeros((3, H), dtype=int),
+                         np.zeros((3, H)), np.ones((3, H)), gamma)
+        np.testing.assert_array_equal(candidate_policy(pr, d), [[1.0, 0.0]])
+
+
 def test_problem_reward_function_does_not_reveal_the_dynamics():
     """Two gridworlds that differ only in their slip probability have different expected
     rewards R (a slip can land on a trap) but give methods the same reward function."""

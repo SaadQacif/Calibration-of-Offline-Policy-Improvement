@@ -100,7 +100,8 @@ def main():
               f"mean Delta / value range "
               f"{np.mean([r['delta_true'] / r['value_range'] for r in rs]):.4f}; "
               f"certified {len(cert)}, mean Delta / value range of the certified "
-              f"{np.mean([r['delta_true'] / r['value_range'] for r in cert]) if cert else 0:.4f}")
+              + (f"{np.mean([r['delta_true'] / r['value_range'] for r in cert]):.4f}" if cert
+                 else "--"))
 
     print("\n## Calibration at every nominal level, pooled\n")
     print("| Method | " + " | ".join(f"δ = {d:g}" for d in (0.01, 0.05, 0.1, 0.2)) + " |")

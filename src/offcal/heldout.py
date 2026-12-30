@@ -82,6 +82,22 @@ def g4(seed: int, alpha0: float = 1.0) -> FiniteMDP:
     return FiniteMDP(P, R, np.full(S, 1.0 / S), GAMMA, HORIZON, name=f"G4[{seed}]")
 
 
+def g4_reference_policy(seed: int) -> np.ndarray:
+    """G4's reference policy for draw ``seed``: pi_ref(. | s) ~ Dirichlet(1, 1, 1) independently
+    for each state, from a stream of its own (preregistration §4.2, v0.18).
+
+    It is drawn independently of the draw's transitions, and the behaviour policy
+    (1 - eps) pi_ref + eps uniform is known to the methods. Data then carry information about
+    the transitions only through the logged next states, so the posterior of method 6 given the
+    data is the product of Dirichlet posteriors of the transition counts, as Proposition 2 needs.
+    A reference policy built from the draw's own optimal values, as in the other families, would
+    make the logged actions informative about the transitions and that posterior inexact. The
+    same seed gives the same policy in the three arms of H2.
+    """
+    rng = dataset_rng(G4_STREAM, seed, 1)
+    return rng.dirichlet(np.ones(3), size=15)
+
+
 def g5() -> FiniteMDP:
     """G5: 8 x 8 two-room gridworld. A wall fills column 4 except a one-cell door at row 4; start
     top-left, goal (+1) bottom-right in the other room, slip 0.2, step cost -0.01."""

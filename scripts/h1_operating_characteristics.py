@@ -1,9 +1,9 @@
 """Operating characteristics of the H1 decision rule (PREREGISTRATION.md, section 3).
 
 A family is "above" if the Wilson 95% lower bound of its pooled FIR exceeds tau = 0.10 and
-"below" if the upper bound is under tau. H1 is supported if at least 4 of 6 families are above and
-rejected if at least 3 are below. If families are dropped under the minimum-data rule, with m
-left, the thresholds become ceil(2m/3) above and ceil(m/2) below. Probabilities are exact
+"below" if the upper bound is under tau. With m families taking part (7 since preregistration
+v0.18), H1 is supported if at least ceil(2m/3) are above and rejected if at least ceil(m/2) are
+below (5 and 4 when m = 7). Probabilities are exact
 binomial sums.
 
 Usage: python scripts/h1_operating_characteristics.py [pooled datasets per family] [families m]
@@ -45,7 +45,7 @@ def verdict_probabilities(fir: float, n: int, m: int = 6) -> tuple[float, float]
 
 if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 2000
-    m = int(sys.argv[2]) if len(sys.argv) > 2 else 6
+    m = int(sys.argv[2]) if len(sys.argv) > 2 else 7
     print(f"pooled datasets per family: {n}; families: {m}; thresholds {thresholds(m)}")
     print("true FIR  Pr(supported)  Pr(rejected)")
     for fir in (0.05, 0.08, 0.09, 0.10, 0.11, 0.12, 0.13):

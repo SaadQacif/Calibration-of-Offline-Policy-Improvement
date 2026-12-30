@@ -15,8 +15,10 @@ values in the product of simplices $`\Theta = (\Delta^{S-1})^{S \times A}`$, a c
 Borel space. Rewards, $`\rho_0`$, $`\gamma`$ and $`H`$ are known. The parameter is drawn from a
 prior $`\Pi`$; in the study $`\Pi = \bigotimes_{s,a} \mathrm{Dirichlet}(\alpha_0 \mathbf{1})`$.
 
-**(A2) Data.** The behaviour policy $`\pi_b`$ is known. Given $`\theta`$, the dataset $`D`$ consists
-of $`n`$ independent $`H`$-step trajectories of $`\pi_b`$. With deterministic rewards $`D`$ takes
+**(A2) Data.** The behaviour policy $`\pi_b`$ is known and is chosen independently of
+$`\theta`$: it is a fixed policy, or a function of design variables (such as $`\varepsilon`$ and a
+seed) that are independent of $`\theta`$ under the prior. Given $`\theta`$ and $`\pi_b`$, the
+dataset $`D`$ consists of $`n`$ independent $`H`$-step trajectories of $`\pi_b`$. With deterministic rewards $`D`$ takes
 countably many values, so the posterior is given by Bayes' formula for every $`D`$ with positive
 probability and no measure-theoretic subtlety arises. With reward noise $`D`$ lives in a standard
 Borel space, a regular conditional distribution of $`\theta`$ given $`D`$ exists, and the arguments
@@ -24,6 +26,27 @@ below are unchanged.
 
 **(A3) Candidate.** The candidate is $`\pi_c = c(D)`$ for a measurable map $`c`$. It may use all
 of $`D`$.
+
+The independence in (A2) is what makes the transition counts sufficient. The likelihood of $`D`$
+is $`\prod_t \pi_b(a_t \mid s_t) \prod_t \theta(s_{t+1} \mid s_t, a_t)`$ times factors that do not
+involve $`\theta`$. If $`\pi_b`$ does not depend on $`\theta`$, the first product is a constant and
+the posterior is the product of Dirichlet posteriors of the counts, which is what method 6 draws
+from. If $`\pi_b`$ were built from $`\theta`$, for instance as a softmax of $`\theta`$'s optimal
+Q-function, the logged actions, and $`\pi_b`$ itself, would carry information about $`\theta`$, the
+correct posterior would be $`\Pi(\cdot \mid D, \pi_b)`$, and the Dirichlet posterior of the counts
+would not be it, so Propositions 1 and 2 would not apply to it. In the development families and
+in G1 to G3 and G5 to G7 the behaviour policy is built from the MDP's own optimal values (§4.3 of
+the preregistration); there the MDP is fixed rather than drawn from the method's prior, no
+Bayesian guarantee is claimed, and the posterior method is scored empirically like every other
+method. In G4, where the guarantee is tested, the reference policy is drawn independently of the
+transitions (preregistration §4.2, v0.18).
+
+The random quantities, and what each statement conditions on, are therefore: $`\theta \sim \Pi`$;
+the design ($`\varepsilon`$, $`n`$ and the seeds that fix $`\pi_b`$), independent of $`\theta`$;
+$`D`$ given $`\theta`$ and $`\pi_b`$; the candidate $`c(D)`$, a function of $`D`$ and of a candidate
+split drawn independently of $`\theta`$ (Corollary 1); and the posterior draws given $`D`$, from a
+separate stream. Propositions 1 and 2 average over $`\theta`$ and $`D`$ given the design; they are
+statements about the prior-averaged miss rate, not about coverage for a fixed $`\theta`$.
 
 **(A4) Posterior draws.** Given $`D`$, the draws $`\theta_1, \dots, \theta_M`$ are independent
 with law $`\Pi(\cdot \mid D)`$ and conditionally independent of the true $`\theta`$. They are
@@ -462,6 +485,45 @@ reach keep the prior's influence. A true prior less concentrated than the assume
 concentration 10 is the one at risk of failing the $`2\delta`$ threshold and the arm with
 concentration 0.1 is not; G4 differs from this small MDP in size, density and horizon, so the
 direction is predicted and the size is not.
+
+## 5. What each method guarantees, and how exact the truth is
+
+The methods make different kinds of claim, and a miss rate above $`\delta`$ means something
+different for each. The table names the claim each method's source makes; the study measures, for
+all of them alike, the empirical miss rate on the evaluated families, which is a fifth kind of
+statement and not a substitute for any of the others.
+
+| Method | Kind of guarantee | Holds for |
+|---|---|---|
+| 1, HCOPE with the Student-$`t`$ interval | Approximate: exact only if the paired differences are Gaussian | none in finite samples |
+| 2, HCOPE with the empirical-Bernstein interval | Distribution-free, finite-sample, for bounded returns | every MDP with returns in the known range |
+| 4, WIS percentile bootstrap | Asymptotic | large $`n`$ |
+| 5, model-based bootstrap | Asymptotic | large $`n`$, full support |
+| 6, Dirichlet posterior | Bayesian: prior-averaged miss rate at most $`\delta`$ (Propositions 1 and 2) | MDPs drawn from its prior, behaviour policy independent of the MDP |
+| 7 and 8, ensembles | None (a heuristic; §3 gives its miss rate under a model) | none |
+| 9, $`\Pi_b`$-SPIBB | Distribution-free, finite-sample, for its infinite-horizon criterion | every MDP |
+| 10 and 11, $`L_1`$ robust model | Distribution-free, finite-sample, for every policy at once | every MDP |
+| 12, simulation-calibrated ensemble | Approximate: calibrated in the fitted model, with Monte Carlo error from $`B = 100`$ simulations | none in finite samples |
+| 13, bootstrapped linear FQE | Asymptotic, in a well-specified linear MDP | large $`n`$, correct features |
+
+Two consequences are used in the preregistration. The reward-noise ablation adds Gaussian noise
+to logged rewards, so returns are no longer bounded and method 2's guarantee does not apply there;
+it is reported as a robustness check of the method as implemented, not as a test of its theorem.
+Method 12's calibrated level is chosen from 100 simulated miss rates, each a binomial proportion,
+so the level itself is random: at a simulated rate near $`\delta = 0.05`$ the standard error of one
+simulated rate is about 0.022, which is why its results are read against the ensemble on the same
+datasets rather than against $`\delta`$ alone.
+
+**Numerical exactness.** "Exact" values are exact in the sense that the true MDP is known and its
+policy values are computed by dynamic programming over it, without simulation; the arithmetic is
+double-precision floating point. The core is tested against rational arithmetic on small random
+MDPs (`tests/test_exact_properties.py`), and values computed on a GPU agree with those computed
+without it to within $`3 \times 10^{-13}`$ of the value range. Rounding could change a recorded miss
+only if a bound lay within that distance of the true improvement. Of the 5,207,892 finite bounds
+recorded in the development study, its ablations and its extensions, none lies within
+$`10^{-12}`$ of the value range of the truth and two lie within $`10^{-9}`$; the closest is
+$`1.7 \times 10^{-10}`$, a thousand times the largest rounding difference observed. No recorded miss
+can therefore be an artefact of rounding.
 
 ## Change log
 

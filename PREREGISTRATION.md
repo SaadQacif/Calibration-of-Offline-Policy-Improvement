@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | **0.17, draft, not frozen** |
+| Version | **0.18, draft, not frozen** |
 | Date of this draft | 2026-12-30 |
 | Author | Saad Qacif |
 | Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor checks are recorded (`docs/anchors.md`), (ii) the timing pilot of §7.1 has run on development families only, and (iii) the planted-bug check of §8a has been run on the certification code and its survivors examined. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
@@ -123,16 +123,16 @@ pooled over all cells with $`C^* \ge 10`$ (at least 2,000 datasets per family). 
 above if its Wilson lower bound exceeds $`\tau = 0.10`$, below if its Wilson upper bound is under
 $`\tau`$, and unresolved otherwise. With $`m`$ families taking part, H1 is supported if at least
 $`\lceil 2m/3 \rceil`$ are above and rejected if at least $`\lceil m/2 \rceil`$ are below (4 and 3
-when $`m = 6`$; the two cannot both hold), and inconclusive otherwise. The thresholds
+when $`m = 6`$, 5 and 4 when $`m = 7`$; the two cannot both hold), and inconclusive otherwise. The thresholds
 $`C^* \ge 10`$ and $`\tau = 0.10`$ were kept by the author on 2026-12-18.
 
 *Operating characteristics* (exact binomial computation, 2,000 pooled datasets per family,
-$`m = 6`$ families at the same true BMR):
+$`m = 7`$ families at the same true BMR, the number taking part since v0.18):
 
 | True BMR | 0.05 | 0.08 | 0.09 | 0.10 | 0.11 | 0.12 | 0.13 |
 |---|---|---|---|---|---|---|---|
-| Pr(supported) | 0.000 | 0.000 | 0.000 | 0.000 | 0.086 | 0.928 | 1.000 |
-| Pr(rejected) | 1.000 | 0.996 | 0.272 | 0.000 | 0.000 | 0.000 | 0.000 |
+| Pr(supported) | 0.000 | 0.000 | 0.000 | 0.000 | 0.037 | 0.890 | 1.000 |
+| Pr(rejected) | 1.000 | 0.992 | 0.137 | 0.000 | 0.000 | 0.000 | 0.000 |
 
 So the rule cannot return a wrong verdict when the truth sits at the threshold, and decides
 correctly once the true rate is about 0.02 away from it. The rule in v0.2 rejected only if every
@@ -263,8 +263,13 @@ stream, and rewards $`\sim \mathrm{Beta}(2, 5)`$.
 **G4, prior-matched MDPs.** $`|S| = 15`$, $`|A| = 3`$, every $`P(\cdot \mid s, a)`$ drawn from a
 dense $`\mathrm{Dirichlet}(\alpha_0 \mathbf{1})`$ over all next states, rewards $`\sim U[0, 1]`$
 drawn once per MDP and given to every method as known, so that transitions are the only unknown;
-uniform start state. A fresh MDP is drawn for every dataset. This is the matched case of H2; it
-counts for H1 only if it meets the minimum-data rule.
+uniform start state. A fresh MDP is drawn for every dataset. Its reference policy is not the
+softmax policy of §4.3: for draw $`i`$, $`\pi_{\mathrm{ref}}(\cdot \mid s) \sim
+\mathrm{Dirichlet}(1, 1, 1)`$ independently for each state, from a seed stream of its own
+(`offcal.heldout.g4_reference_policy`), so that the behaviour policy is independent of the
+transitions, as Proposition 2 requires (`docs/derivations.md`, (A2)); the same draw gives the same
+reference policy in the three arms of H2. This is the matched case of H2; it counts for H1 only if
+it meets the minimum-data rule.
 
 **G5, two-room gridworld.** An 8 by 8 grid; a wall fills column 4 except a one-cell door at row 4;
 start (0, 0), goal (+1) at (7, 7) in the far room, absorbing. The intended move happens with
@@ -288,23 +293,26 @@ realised reward. The start is zero pressure, not served. The pipe is a trade-off
 and the risk of a burst, which uniform behaviour rarely gets right.
 
 *Held-out coverage and minimum data* (`scripts/heldout_coverage.py`, exact $`C^*`$, computed
-2026-12-23; G7 after its specification above was committed; no certification method run):
+2026-12-23, and for G4 again on 2026-12-30 with its own reference policy; G7 after its
+specification above was committed; no certification method run):
 
 | Family | ε = 0 | 0.25 | 0.5 | 0.75 | 0.9 | 1.0 | Low-coverage datasets |
 |---|---|---|---|---|---|---|---|
 | G1 | 15.2 | 17.7 | 21.1 | 25.8 | 29.6 | 32.8 | 24,000 |
 | G2 | 2.0 | 5.3 | 17.2 | 65.5 | 157.4 | 292.3 | 16,000 |
 | G3, median of 50 draws | 4.0 | 4.6 | 5.7 | 7.5 | 8.9 | 10.0 | 3,600 |
-| G4, median of 1,000 draws | 2.7 | 2.9 | 3.1 | 3.4 | 3.7 | 4.0 | 0, also with ε = 0.95, 0.99 (leaves H1) |
+| G4, median of 1,000 draws | 45.3 | 10.2 | 6.1 | 4.6 | 4.1 | 4.0 | 5,988 |
 | G5 | 10.6 | 16.7 | 34.5 | 125.0 | 496.8 | 1,589.3 | 24,000 |
 | G6, median of 50 draws | 7.2 | 9.2 | 13.0 | 18.7 | 23.4 | 27.7 | 17,920 |
 | G7 | 30.7 | 49.9 | 84.9 | 152.8 | 225.1 | 311.0 | 24,000 |
 
-H1 is therefore decided on $`m = 6`$ families (G1, G2, G3, G5, G6, G7) with the thresholds 4 and 3.
+H1 is therefore decided on $`m = 7`$ families (G1 to G7) with the thresholds 5 and 4. In G4, 96%
+of draws have $`C^* \ge 10`$ at $`\varepsilon = 0`$ and 54% at $`\varepsilon = 0.25`$: a reference
+policy drawn at random, unlike the softmax policy, does not lean towards $`\pi^*`$.
 
 ### 4.3 Reference policy
 
-$`\pi_{\mathrm{ref}}`$ of each MDP is the softmax of $`Q^*`$ at the temperature that puts
+Except in G4 (§4.2), $`\pi_{\mathrm{ref}}`$ of each MDP is the softmax of $`Q^*`$ at the temperature that puts
 $`J(\pi_{\mathrm{ref}})`$ halfway between $`J(\mathrm{uniform})`$ and $`J(\pi^*)`$, found by
 bisection on the logarithm of the temperature to within $`10^{-10}`$ of the value gap (author's
 choice, §10). $`Q^*`$ is the optimal discounted Q-function and $`\pi^*`$ its greedy policy with
@@ -355,7 +363,8 @@ Method 6 is the exact Dirichlet-posterior bound: the posterior
 $`\mathrm{Dirichlet}(\alpha_0 + \text{counts})`$ on each $`P(\cdot \mid s, a)`$, with counts from
 the whole dataset (both splits; `docs/derivations.md`, Corollary 1); $`M = 1{,}999`$ posterior
 MDPs, each evaluated exactly; and $`\hat L`$ the $`k`$-th smallest $`\Delta`$ with
-$`k = \lfloor \delta (M + 1) \rfloor`$ ($`k = 100`$ at $`\delta = 0.05`$), which makes the
+$`k = \lfloor \delta (M + 1) \rfloor`$ ($`k = 100`$ at $`\delta = 0.05`$), computed in exact
+rational arithmetic from the decimal value of $`\delta`$, which makes the
 matched-prior guarantee exactly $`\delta`$ for finite $`M`$ (Proposition 2). $`\alpha_0 = 1`$
 (kept by the author). A posterior computed from the certification split only is an ablation.
 The prior's support is every next state, in every family but G1. In G1 it is the set of next
@@ -594,7 +603,11 @@ value range and no certification or miss changed (`scripts/check_backend.py`), a
 the linear family's first cell, rerun through it, gave rows whose canonical digest equals that of
 the finished numpy rows. Every part records
 the backend it ran on (`results/raw/<part>.backend`), and a run may be split across sessions and
-machines, resuming dataset by dataset (`offcal.parts`).
+machines, resuming dataset by dataset (`offcal.parts`). Each dataset's rows are written in one
+write; on resuming, a dataset counts as written only if it has exactly one row for each of the
+part's methods, any other rows are removed and rerun, a dataset with two rows for one method stops
+the run, and a part's completion marker holds the canonical digest of its file and is checked
+before the part is treated as finished (v0.18).
 
 **Sparse models** (added in v0.16). Methods 5 to 7 hold a batch of 2,000 kernels as dense
 $`(S, A, S)`$ arrays, which takes 3 GB at $`|S| = 251`$ (G7) and cannot be stored at
@@ -654,6 +667,21 @@ linear-MDP step (roadmap step 13) address this.
 
 **Analytic flexibility.** Every threshold, grid value and decision rule is fixed in this document
 before the held-out run.
+
+**Kinds of guarantee.** The methods claim different things: a Bayesian prior-averaged level
+(method 6), finite-sample distribution-free validity (methods 2, 9, 10 and 11), asymptotic
+validity (methods 4, 5 and 13), an approximation (methods 1 and 12) or nothing (methods 7 and 8).
+`docs/derivations.md` §5 lists them. The study measures every method's empirical miss rate on the
+evaluated families; a miss rate above $`\delta`$ contradicts a theorem only for the methods with a
+finite-sample guarantee whose assumptions hold in that family. The reward-noise ablation makes
+returns unbounded, so it does not test method 2's theorem.
+
+**Numerical exactness.** True values are computed by dynamic programming in double precision on
+the known MDP. Before a miss is counted, the distance between the bound and the true improvement
+is compared with the rounding error of the value computation (below $`3 \times 10^{-13}`$ of the
+value range against rational arithmetic and between CPU and GPU); in the development study no
+finite bound came within $`10^{-12}`$ of the value range of the truth (`docs/derivations.md` §5).
+The held-out report states the same count.
 
 ## 8b. Deviations
 
@@ -794,3 +822,21 @@ No held-out family was used, and no hypothesis, threshold or development result 
 the same stand-ins as v0.16. Written after every development result, including the linear
 family, had been seen; it changes no hypothesis, threshold, method or family, and no held-out
 family was used.
+
+**0.18 (2026-12-30).** Written after an outside review of the code and design, before any
+held-out family was run through a certification method. (i) G4's reference policy is now drawn
+independently of its transitions (§4.2). In v0.17 it was the softmax of the draw's own optimal
+values, so the logged actions carried information about the transitions and the Dirichlet
+posterior of the counts was not the posterior that Proposition 2 is about; `docs/derivations.md`
+(A2) now states the condition and the joint law explicitly. With the new policy G4 meets the
+minimum-data rule (5,988 low-coverage datasets), so H1 is decided on seven families with the
+thresholds 5 and 4, and its operating characteristics in §3 are recomputed for $`m = 7`$; H2's
+rules do not change. (ii) The shared candidate gave weight to an untried action when a tried
+action's estimated value tied with the floor given to untried pairs, which §5 already excluded;
+the code now follows §5. This changed the candidate in 31 of 201,600 development datasets (24 of
+the main study's, all at $`n = 50`$ on F2 and F3), which were rerun; no certification or miss
+changed at any level. (iii) Method 6's rank $`k = \lfloor \delta (M + 1) \rfloor`$ is computed in
+exact rational arithmetic from the decimal $`\delta`$; at every level and sample size the study uses
+the rank is unchanged. (iv) A part of a run counts a dataset as written only when it has a row for
+every one of its methods, and a completion marker must match its file (§7.3). (v) §8a adds the
+kinds of guarantee and the check of numerical exactness.

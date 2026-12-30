@@ -8,6 +8,7 @@ only the transition kernel is uncertain.
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 
 import numpy as np
 
@@ -53,12 +54,20 @@ def batched_policy_values(kernels: np.ndarray, mdp: FiniteMDP, pi: np.ndarray) -
 def order_statistic_index(delta: float, n_samples: int) -> int:
     """k = floor(delta * (M + 1)), the rank used by the finite-sample bound (Proposition 2).
 
-    Computed with a small tolerance so that, e.g., delta = 0.05 and M = 1999 give exactly 100
-    despite floating-point representation of 0.05.
+    The nominal level is the decimal number that ``delta`` is written as (its shortest
+    representation, so 0.05 means 1/20 and not the binary float nearest to it), and k is computed
+    from it in exact rational arithmetic. So delta = 0.05 and M = 1999 give exactly 100, a level
+    just below a multiple of 1 / (M + 1) gives the rank below, and 0 <= k <= M for every delta in
+    (0, 1).
     """
     if not 0.0 < delta < 1.0:
         raise ValueError("delta must lie in (0, 1)")
-    return int(math.floor(delta * (n_samples + 1) + 1e-9))
+    if n_samples < 1:
+        raise ValueError("n_samples must be at least 1")
+    k = math.floor(Fraction(repr(float(delta))) * (n_samples + 1))
+    if not 0 <= k <= n_samples:  # cannot happen for 0 < delta < 1; kept as a guard
+        raise AssertionError(f"rank {k} outside 0..{n_samples}")
+    return k
 
 
 def order_statistic_lower_bound(samples: np.ndarray, delta: float) -> float:

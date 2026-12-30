@@ -154,10 +154,10 @@ def candidate_policy(problem: Problem, data: Trajectories, tol: float = 1e-12) -
 
     The optimal stationary policy of the maximum-likelihood MDP estimated from ``data``. A valid
     (s, a) pair that was never tried gets the value r_min / (1 - gamma), with r_min the smallest
-    possible one-step reward, so it is chosen only where no tried action exists; ties are split
-    uniformly. With gamma = 1 (G1, whose games end within H moves) the optimal values are those
-    with H steps to go, found by H steps of backward induction, and an untried pair gets
-    H r_min, below any H-step return of a tried action.
+    possible one-step reward, and is chosen only where no valid action of its state was tried
+    (`_eligible`); ties are split uniformly. With gamma = 1 (G1, whose games end within H moves)
+    the optimal values are those with H steps to go, found by H steps of backward induction, and
+    an untried pair gets H r_min, at most any H-step return of a tried action.
 
     Above `offcal.sparsemodels.DENSE_MAX_STATES` states the same computation runs on a sparse
     maximum-likelihood kernel.
@@ -190,7 +190,7 @@ def candidate_policy(problem: Problem, data: Trajectories, tol: float = 1e-12) -
         for _ in range(problem.horizon):
             q = np.where(tried, R_hat + P_at(v), floor)
             v = np.where(problem.valid, q, -np.inf).max(axis=1)
-        return _greedy(problem, q)  # q holds the values with H steps to go
+        return _greedy(problem, q, _eligible(problem, tried))  # q: values with H steps to go
     floor = problem.reward_lo / (1.0 - problem.gamma)
     stop = tol * (1.0 - problem.gamma) / (2.0 * problem.gamma)
     for _ in range(1_000_000):
@@ -201,14 +201,26 @@ def candidate_policy(problem: Problem, data: Trajectories, tol: float = 1e-12) -
         v = v_new
     else:  # pragma: no cover - value iteration on a contraction always converges
         raise RuntimeError("value iteration did not converge")
-    return _greedy(problem, np.where(tried, R_hat + problem.gamma * P_at(v_new), floor))
+    q = np.where(tried, R_hat + problem.gamma * P_at(v_new), floor)
+    return _greedy(problem, q, _eligible(problem, tried))
 
 
-def _greedy(problem: Problem, q: np.ndarray) -> np.ndarray:
-    """Uniform over the valid actions within 1e-9 (relative) of the best."""
-    q = np.where(problem.valid, q, -np.inf)
+def _eligible(problem: Problem, tried: np.ndarray) -> np.ndarray:
+    """The actions the candidate may choose: the tried valid ones in a state where any valid
+    action was tried, and every valid action in a state where none was. An untried pair's value
+    is the smallest possible return, so it can only tie with a tried action, never beat one; this
+    keeps such a tie from putting weight on an action the data never logged."""
+    tried_valid = tried & problem.valid
+    return np.where(tried_valid.any(axis=1, keepdims=True), tried_valid, problem.valid)
+
+
+def _greedy(problem: Problem, q: np.ndarray, eligible: np.ndarray | None = None) -> np.ndarray:
+    """Uniform over the eligible actions (by default the valid ones) within 1e-9 (relative) of
+    the best eligible value."""
+    allowed = problem.valid if eligible is None else eligible
+    q = np.where(allowed, q, -np.inf)
     best = q.max(axis=1, keepdims=True)
-    ties = (q >= best - 1e-9 * np.maximum(1.0, np.abs(best))) & problem.valid
+    ties = (q >= best - 1e-9 * np.maximum(1.0, np.abs(best))) & allowed
     return ties / ties.sum(axis=1, keepdims=True)
 
 

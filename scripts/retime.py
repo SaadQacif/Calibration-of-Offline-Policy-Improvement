@@ -73,7 +73,8 @@ def main():
         w.writeheader()
         w.writerows(out)
     print(json.dumps({"part": args.part, "rerun": len(out), "largest_difference": worst,
-                      "max_seconds": max(secs), "median_seconds": float(np.median(secs)),
+                      "max_seconds": max(secs, default=0.0),
+                      "median_seconds": float(np.median(secs)) if secs else 0.0,
                       "over_limit": sum(s > TIME_LIMIT for s in secs)}))
 
 
