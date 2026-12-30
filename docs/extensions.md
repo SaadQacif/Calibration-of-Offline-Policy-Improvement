@@ -59,13 +59,13 @@ is 0.064, and at $`n = 5{,}000`$ it is 0.079 [0.065, 0.095], so the excess there
 missing pairs. On F2, the gridworld, the ensemble's error has a second source that the
 simulation in the fitted model does not reproduce.
 
-On the linear family L1, method 12 has been compared with the ensemble only where the development
-study has run so far ($`\varepsilon = 0`$ and 0.25): 0.026 [0.019, 0.035] against 0.035 [0.027,
-0.045]. Of its 4,800 datasets, 140 went over the 60 s limit of §8 on the machine that ran them. Each
-was rerun on the reference machine from the same seeds (`scripts/retime.py`) in at most 14 s, with
-the same bounds, so these time-outs are a property of that machine and not of the method; the
-tables use the reference timings and also show the recorded time-outs counted as no claim and as
-misses.
+On the linear family L1 (`docs/linear_family.md`), method 12 lowers the ensemble's miss rate from
+0.034 [0.029, 0.039] to 0.028 [0.024, 0.033] on the same 4,800 datasets, with no cell above 0.05
+against one, and certifies the same share. Of these datasets, 140 went over the 60 s limit of §8 on
+the machine that ran them. Each was rerun on the reference machine from the same seeds
+(`scripts/retime.py`) in at most 14 s, with the same bounds, so these time-outs are a property of
+that machine and not of the method; the tables use the reference timings and also show the
+recorded time-outs counted as no claim (certification 0.970) and as misses (miss rate 0.056).
 
 ## Ablations
 

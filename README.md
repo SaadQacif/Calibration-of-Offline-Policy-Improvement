@@ -26,7 +26,9 @@ an ensemble whose members share bootstrap targets missed in 41% to 46% of datase
 Dirichlet posterior bound missed below 0.05 in 71 of 72 cells. A closed-form expression for the
 ensemble's miss rate (Proposition 4), committed before the study, got the direction of every
 effect right and failed as a cell-level prediction where an ensemble's error and its spread are
-correlated.
+correlated. On the linear family L1 (24,000 datasets, `docs/linear_family.md`), bootstrapped
+linear fitted-Q evaluation, which uses the known features, missed at the nominal rate at every
+level and sample size, and the posterior bound missed in 11.2% of datasets.
 
 ![Calibration curves](docs/figures/calibration.svg)
 
@@ -37,6 +39,8 @@ correlated.
 | `PREREGISTRATION.md` | Question, metric, hypotheses and decision rules with their operating characteristics, families, methods, grid, analysis plan, change log |
 | `docs/derivations.md` | Proofs: calibration of the posterior bound (exact at finite $`M`$), selection bias, the ensemble's miss rate, the posterior under a misspecified prior; each with a numerical check |
 | `docs/development_study.md` | The development study: tables, figures, the scored theory prediction and its diagnostics |
+| `docs/extensions.md` | The ablations and the two exploratory certifiers (uniform robust, simulation-calibrated ensemble) on the development families |
+| `docs/linear_family.md` | The linear family L1 with known features, including bootstrapped linear fitted-Q evaluation |
 | `docs/suite.md`, `docs/datasheet.md` | The reusable calibration suite: plug in a certifier, get miss rate, power and calibration curves against exact truth; its data sheet |
 | `docs/anchors.md` | Each method checked against its published source |
 | `docs/pilot.md`, `docs/hyperparameters.md`, `docs/benchmarks.md` | Timing pilot, the hyperparameter search, speed of the exact core |

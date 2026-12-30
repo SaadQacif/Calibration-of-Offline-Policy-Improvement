@@ -19,6 +19,8 @@ ABL := $(foreach a,noise alpha0.1 alpha10 reuse gamma0.8 gamma0.95,$(foreach f,F
 EXT := $(foreach f,F1 F2 F3,$(RAW)/ext_robust_uniform_$(f).csv) \
        $(foreach f,F1 F2 F3 L1,$(RAW)/ext_ensemble_calibrated_$(f).csv)
 EXT_TABLES := results/ablations.md results/extensions.md
+# the linear family L1 (preregistration §5a), one part per behaviour mix
+L1 := $(foreach e,0 1 2 3 4 5,$(RAW)/dev_L1_e$(e).csv)
 
 .PHONY: reproduce test study tables figures paper manifest check clean-raw extensions
 
@@ -50,15 +52,25 @@ results/t2_diagnostics.md: $(DEV)
 
 # the exploratory parts; a dataset that went over the time limit only on a slower machine is
 # retimed here from the same seeds (scripts/retime.py)
-$(ABL) $(EXT): $(RAW)/%.csv:
+$(ABL) $(EXT) $(L1): $(RAW)/%.csv:
 	$(PY) scripts/run_parts.py $* --workers $(WORKERS)
 
-extensions: $(EXT_TABLES)
+extensions: $(EXT_TABLES) results/l1_tables.md results/l1_prior.md
+
+results/l1_tables.md: $(L1)
+	$(PY) scripts/l1_report.py $(L1) > $@
+
+# a diagnostic chosen after the L1 results were seen (docs/linear_family.md)
+$(RAW)/diag_l1_prior.csv:
+	$(PY) scripts/l1_prior_check.py --workers $(WORKERS) > /dev/null
+
+results/l1_prior.md: $(L1) $(RAW)/diag_l1_prior.csv
+	$(PY) scripts/l1_prior_check.py --report-only > $@
 
 results/ablations.md: $(DEV) $(ABL)
 	$(PY) scripts/ablations_report.py > $@
 
-results/extensions.md: $(DEV) $(EXT)
+results/extensions.md: $(DEV) $(EXT) $(L1)
 	$(PY) scripts/extensions_report.py > $@
 
 figures: $(DEV)
@@ -71,7 +83,8 @@ paper: figures
 
 # rewrite the manifest from the current files (only after a run that is meant to be the record)
 manifest:
-	$(PY) scripts/manifest.py $(DEV) $(TABLES) $(FIGS) $(ABL) $(EXT) $(EXT_TABLES) \
+	$(PY) scripts/manifest.py $(DEV) $(TABLES) $(FIGS) $(ABL) $(EXT) $(EXT_TABLES) $(L1) results/l1_tables.md \
+		$(RAW)/diag_l1_prior.csv results/l1_prior.md \
 		$(RAW)/ext_ensemble_calibrated_L1.retimed.csv
 
 check:
