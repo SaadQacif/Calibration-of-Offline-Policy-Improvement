@@ -70,19 +70,21 @@ def g3(seed: int) -> FiniteMDP:
     return random_sparse(seed, 30, 3, 3, "beta25", G3_STREAM, name=f"G3[{seed}]")
 
 
-def g4(seed: int, alpha0: float = 1.0) -> FiniteMDP:
+def g4(seed: int, alpha0: float = 1.0, stream: int = G4_STREAM) -> FiniteMDP:
     """G4: |S| = 15, |A| = 3, every P(. | s, a) drawn from a dense Dirichlet(alpha0 * 1) over all
     next states (the prior of the posterior method, so H2's matched case), rewards U[0, 1]
-    (known to every method), uniform start state."""
-    rng = dataset_rng(G4_STREAM, seed)
+    (known to every method), uniform start state. ``stream`` other than G4's own gives stand-ins
+    with the same law (for checks that must not touch G4)."""
+    rng = dataset_rng(stream, seed)
     S, A = 15, 3
     P = rng.dirichlet(np.full(S, alpha0), size=(S, A))
     P /= P.sum(axis=2, keepdims=True)  # guard against rounding in tiny Dirichlet draws
     R = rng.uniform(0.0, 1.0, size=(S, A))
-    return FiniteMDP(P, R, np.full(S, 1.0 / S), GAMMA, HORIZON, name=f"G4[{seed}]")
+    name = f"G4[{seed}]" if stream == G4_STREAM else f"G4-like[{stream}:{seed}]"
+    return FiniteMDP(P, R, np.full(S, 1.0 / S), GAMMA, HORIZON, name=name)
 
 
-def g4_reference_policy(seed: int) -> np.ndarray:
+def g4_reference_policy(seed: int, stream: int = G4_STREAM) -> np.ndarray:
     """G4's reference policy for draw ``seed``: pi_ref(. | s) ~ Dirichlet(1, 1, 1) independently
     for each state, from a stream of its own (preregistration §4.2, v0.18).
 
@@ -94,7 +96,7 @@ def g4_reference_policy(seed: int) -> np.ndarray:
     make the logged actions informative about the transitions and that posterior inexact. The
     same seed gives the same policy in the three arms of H2.
     """
-    rng = dataset_rng(G4_STREAM, seed, 1)
+    rng = dataset_rng(stream, seed, 1)
     return rng.dirichlet(np.ones(3), size=15)
 
 
