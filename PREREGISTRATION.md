@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | **0.16, draft, not frozen** |
-| Date of this draft | 2026-12-28 |
+| Version | **0.17, draft, not frozen** |
+| Date of this draft | 2026-12-30 |
 | Author | Saad Qacif |
 | Freeze rule | Frozen as v1.0, dated and tagged in git, after (i) every method's anchor checks are recorded (`docs/anchors.md`), (ii) the timing pilot of §7.1 has run on development families only, and (iii) the planted-bug check of §8a has been run on the certification code and its survivors examined. Nothing in §4.2 (held-out families) is run through any certification method before the v1.0 tag exists. |
 
@@ -537,6 +537,15 @@ and G7 take about 65. Because a method that exceeds the 60 s limit of §8 counts
 held-out run is made only on machines on which the slowest stand-in method takes at most 30 s, as
 measured by the same script on the same machine, and each part records that measurement.
 
+The ablations of §6 and method 12, which are repeated once on the held-out families after v1.0
+with $`R = 200`$ datasets per cell (every fifth replicate, as on the development families), were
+costed the same way (v0.17), with the script's per-method times and, for method 12, its own run
+on each stand-in at $`n = 50`$ and $`5{,}000`$. Method 12 took at most 7.5 s per dataset. On
+4 cores the two discount ablations take about 30 hours, data reuse about 15, the two prior
+strengths about 21 (method 6 dominates G1 and G7), reward noise under one, and method 12 about 8.
+With the main run, the held-out programme is about 147 hours on 4 cores, of which G1 and G7 take
+about 125.
+
 ### 7.1a Development study
 
 The development study (roadmap step 10) is run before the freeze: every method on every cell of F1
@@ -780,3 +789,8 @@ adds the sparse path above 100 states, with its check against the dense code, an
 in G1 is restricted to the next states the rules allow (§5). §7.1 records the measured cost and
 runs the held-out run only on machines where the slowest method takes at most half the 60 s limit.
 No held-out family was used, and no hypothesis, threshold or development result changes.
+
+**0.17 (2026-12-30).** §7.1 adds the cost of the held-out ablations and of method 12, measured on
+the same stand-ins as v0.16. Written after every development result, including the linear
+family, had been seen; it changes no hypothesis, threshold, method or family, and no held-out
+family was used.

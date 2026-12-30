@@ -7,7 +7,9 @@ and of transitions (about 2.6 successors per valid pair), invalid pairs self-loo
 posterior gets the stand-in's support, as method 6 gets G1's (§5). The stand-ins are drawn from
 seed streams that no family uses; no held-out MDP is built.
 
-Usage: OMP_NUM_THREADS=1 python scripts/heldout_cost.py G7 [--n 50 5000]
+With --method12, only the simulation-calibrated ensemble (method 12) is timed instead.
+
+Usage: OMP_NUM_THREADS=1 python scripts/heldout_cost.py G7 [--n 50 5000] [--method12]
 """
 
 import argparse
@@ -20,7 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from offcal import runner
-from offcal.constructive import UniformRobustCertificate
+from offcal.constructive import SimulationCalibratedEnsemble, UniformRobustCertificate
 from offcal.families import random_sparse
 from offcal.sparse import SparseMDP
 
@@ -54,6 +56,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("family", choices=["G1", *SIZES])
     ap.add_argument("--n", type=int, nargs="*", default=list(N_GRID))
+    ap.add_argument("--method12", action="store_true")
     args = ap.parse_args()
     if args.family == "G1":
         mdp = g1_like()
@@ -65,7 +68,8 @@ def main() -> None:
     served = runner.family_mdp
     runner.family_mdp = lambda fam, rep, reps, gamma=None: (  # type: ignore[assignment]
         (mdp, 0) if fam == "standin" else served(fam, rep, reps, gamma))
-    ms = methods("F1") + [UniformRobustCertificate()]
+    ms = ([SimulationCalibratedEnsemble()] if args.method12
+          else methods("F1") + [UniformRobustCertificate()])
     for j, n in enumerate(N_GRID):
         if n not in args.n:
             continue
@@ -75,7 +79,8 @@ def main() -> None:
             "family": args.family, "n": n, "seconds": round(time.perf_counter() - t0, 2),
             "peak_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024,
             "slowest": max(rows, key=lambda r: r["seconds"])["method"],
-            "slowest_seconds": round(max(r["seconds"] for r in rows), 2)}), flush=True)
+            "slowest_seconds": round(max(r["seconds"] for r in rows), 2),
+            "per_method": {r["method"]: round(r["seconds"], 2) for r in rows}}), flush=True)
 
 
 if __name__ == "__main__":
