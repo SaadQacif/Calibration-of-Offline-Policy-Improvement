@@ -525,6 +525,100 @@ $`10^{-12}`$ of the value range of the truth and two lie within $`10^{-9}`$; the
 $`1.7 \times 10^{-10}`$, a thousand times the largest rounding difference observed. No recorded miss
 can therefore be an artefact of rounding.
 
+## 6. Facts the confirmatory decision rules rely on
+
+This section states the results that the confirmatory protocol (preregistration v1.0) uses beyond
+Sections 1 to 5, with their conditions.
+
+**Proposition 6 (no ties in the matched arm).** Fix $`D`$ and suppose the map
+$`\theta \mapsto \Delta(\theta, D)`$ is not constant on $`\Theta`$. If the posterior
+$`\Pi(\cdot \mid D)`$ is a product of Dirichlet laws with positive parameters, the posterior law of
+$`\Delta(\theta, D)`$ has no atoms, Lemma 1 holds with equality, and under (A1) to (A4) the
+prior-averaged miss rate of method 6 is exactly $`k / (M + 1)`$ conditionally on every such
+$`D`$.
+
+*Proof.* With a finite horizon, $`J_\theta(\pi) = \rho_0^\top \sum_{t=0}^{H-1} \gamma^t
+P_\pi^t\, r_\pi`$, where $`P_\pi`$ has entries $`\sum_a \pi(a \mid s)\, \theta(s' \mid s, a)`$, so
+$`J_\theta(\pi)`$, and hence $`\Delta(\theta, D)`$, is a polynomial in the entries of $`\theta`$.
+Restricted to the affine hull of $`\Theta`$ it is a polynomial in the free coordinates, and it is
+not constant there because it is not constant on $`\Theta`$, which has non-empty interior in that
+hull. For every $`x`$, $`\{\theta : \Delta(\theta, D) = x\}`$ is then the zero set of a
+non-zero polynomial and has Lebesgue measure zero (Mityagin, 2015). A product of Dirichlet laws
+with positive parameters is absolutely continuous with respect to that Lebesgue measure, so
+$`\Pi(\Delta = x \mid D) = 0`$ for every $`x`$. Given $`D`$, $`Z_0, \dots, Z_M`$ are independent
+with this atomless law, so ties among them have probability zero, and Lemma 1 gives equality.
+$`\blacksquare`$
+
+When $`\Delta(\cdot, D)`$ is constant, every $`Z_j`$ equals $`Z_0`$, $`\hat L = Z_0`$ and the
+dataset contributes no miss, so the miss rate is at most $`k / (M + 1)`$ in every case and equal
+to it when constant improvements have probability zero. In G4 the reference policy has every
+entry positive and the candidate is deterministic, so they differ in every state; constancy then
+needs a polynomial identity between the drawn rewards and the drawn policy, which has probability
+zero under their continuous laws. The check
+`tests/test_confirmatory_theory.py::test_posterior_draws_of_the_improvement_have_no_ties` finds
+1,999 distinct posterior values of $`\Delta`$ in binary64 on stand-in datasets drawn from G4's
+law. An equivalence test around 0.05 is therefore the right test for the matched arm: a miss
+rate measurably below 0.05 is as much a departure from Proposition 2 as one above it.
+
+**Heterogeneous trials.** Within a family the datasets are independent, but their miss
+probabilities differ between cells and, in G3, between MDP draws. Let $`S`$ be the number of
+misses among $`N`$ datasets with miss probabilities $`p_1, \dots, p_N`$ and mean
+$`\bar p`$. Hoeffding (1956, Theorem 4) shows that $`\Pr(S \ge c)`$ is at most its value for
+$`\mathrm{Bin}(N, \bar p)`$ when $`c \ge N \bar p + 1`$ and at least it when $`c \le N \bar p`$,
+and symmetrically for the lower tail. A classification of a family as above or below a
+tolerance $`\tau`$ by a Clopper-Pearson interval is an event $`\{S \ge c\}`$ or
+$`\{S \le c'\}`$ with critical counts fixed by $`N`$ and $`\tau`$. Hence, whenever the critical
+count lies at least one count from $`N \bar p`$, a wrong classification is no more likely, and a
+right one no less likely, than the binomial computation in `scripts/confirmatory_oc.py` says; at
+$`\bar p = \tau`$, where both classifications are errors, both critical counts lie at least
+one count away for every sample size used. The interval is then valid for the mean miss
+probability of the family's datasets, which is the quantity the decision concerns.
+`tests/test_confirmatory_theory.py::test_heterogeneous_trials_err_no_more_than_the_binomial`
+checks this by exact computation of the Poisson-binomial law.
+
+**What the population is.** For G2, a fixed MDP, the miss rate is over datasets. For G3 the 50
+MDP draws are fixed by their seeds, so its miss rate is over datasets given those 50 MDPs, and
+the claim is about the family as fixed here; a draw-clustered bootstrap interval is reported
+beside it and decides nothing. For G4 and its two misspecified arms every dataset has its own MDP,
+so the rate is over MDPs and datasets together, which is the quantity Propositions 2 and 5
+concern.
+
+**Multiplicity.** Investigation I takes three family classifications, each with one-sided error
+at most 0.025 at the tolerance, and decides by a two-of-three rule, so its probability of a wrong
+verdict at the tolerance is the 0.002 computed exactly in `results/confirmatory_oc.md`.
+Investigation II has two parts with separate verdicts, II-a (one equivalence test) and II-b (two
+one-sided tests, rejected if either fails), so II-b's probability of a wrong rejection, when both
+arms lie at 0.10, is at most 0.05. No other comparison decides anything, and every other interval
+in the report is descriptive.
+
+**Approximate and exact.** The Clopper-Pearson interval has coverage at least its nominal level
+for a binomial proportion, and by the result above for the mean of heterogeneous trials whenever
+the critical counts lie a count from the mean; the Wilson interval used for the development study
+is not guaranteed to reach its level and is used there only to describe. The Student-$`t`$ interval
+of method 1 is exact only for Gaussian paired differences. A probability printed as 0.000 or
+"< 0.0005" in an operating-characteristic table is a rounded positive number, not an
+impossibility.
+
+## 7. From proposition to code to test
+
+| Statement | Where it is used | Implementation | Test |
+|---|---|---|---|
+| Lemma 1, rank of an order statistic, with ties | method 6's bound index $`k`$ | `posterior.order_statistic_index`, `certifiers.order_statistic_bounds` | `test_posterior.py::test_order_statistic_index_is_exact_at_boundaries`, `test_certifiers.py::test_order_statistic_bounds_match_the_posterior_rule` |
+| Propositions 1 and 2, prior-averaged calibration | Investigation II-a | `certifiers.DirichletPosterior`, `posterior.sample_posterior_kernels`, `posterior.batched_policy_values` | `test_posterior.py::test_proposition_2_holds_by_simulation`, `test_certifiers.py::test_proposition_2_at_study_settings_through_the_certifier`, `test_posterior.py::test_batched_values_equal_a_loop_of_exact_evaluations` |
+| Assumption (A2), behaviour policy independent of the MDP | G4 and its arms | `heldout.g4_reference_policy`, `confirmatory.environment` | `test_heldout_coverage.py::test_g4_behaviour_policy_does_not_depend_on_the_transitions`, `test_confirmatory.py::test_g4_draws_one_mdp_per_dataset_and_its_policy_ignores_the_kernel` |
+| Corollary 1, the posterior conditions on all the data | method 6 | `certifiers.DirichletPosterior` | `test_certifiers.py::test_posterior_certifier_uses_the_whole_dataset_and_is_reproducible` |
+| Proposition 3 and Corollary 3, selection on the same data | the candidate split | `benchmark.candidate_policy` | `test_selection.py` (three tests) |
+| Candidate tie rule | the candidate | `benchmark._eligible`, `benchmark.candidate_policy` | `test_benchmark.py::test_candidate_keeps_to_tried_actions_when_their_value_equals_the_floor` |
+| Proposition 4 and Corollary 4, ensemble miss rate | Investigation I, the shared-target comparator | `certifiers.EnsembleLCB` | `test_theory.py::test_bootstrap_ensemble_of_independent_replicates_by_simulation`, `test_theory.py::test_formula_predicts_the_ensemble_method_on_a_small_problem`, `test_certifiers.py::test_shared_targets_shrink_the_ensemble_spread` |
+| Proposition 5, misspecified prior | Investigation II-b | `certifiers.DirichletPosterior` on `G4c0.1` and `G4c10` | `test_theory.py::test_misspecified_prior_bound_holds_by_simulation` |
+| Proposition 6, no ties | the equivalence test of II-a | Section 6 | `test_confirmatory_theory.py::test_posterior_draws_of_the_improvement_have_no_ties` |
+| Empirical-Bernstein bound (Maurer and Pontil, 2009) | method 2 | `certifiers.HCOPEBernstein` | `test_certifiers.py::test_maurer_pontil_is_valid_on_bernoulli_data`, `test_anchors.py::test_theorem1_with_c_at_the_range_is_maurer_pontil`, `test_anchors.py::test_bernstein_bound_uses_only_the_data_not_used_to_choose_c` |
+| $`L_1`$ concentration (Weissman et al., 2003), bound for every policy | method 10 | `certifiers.RobustModelBound`, `certifiers.weissman_radius`, `certifiers.l1_worst_expectation` | `test_certifiers.py::test_no_improvement_is_certified_at_most_delta_of_the_time`, `test_confirmatory_theory.py::test_robust_model_bound_misses_at_most_delta_on_a_stand_in` |
+| Exact values and value range | the truth $`\Delta`$, power | `exact.policy_value`, `exact.value_range` | `test_exact_properties.py::test_policy_value_matches_exact_rational_arithmetic`, `test_exact_properties.py::test_value_range_matches_exact_rational_arithmetic` |
+| Exact coverage $`C^*`$ | the low-coverage sets | `exact.concentrability`, `scripts/heldout_coverage.py` | `test_exact.py::test_concentrability_known_values`, `test_heldout_coverage.py::test_g4_low_coverage_set_uses_the_draws_the_datasets_use` |
+| Hoeffding (1956), heterogeneous trials | every decision rule | `scripts/confirmatory_oc.py`, `scripts/confirmatory_report.py` | `test_confirmatory_theory.py::test_heterogeneous_trials_err_no_more_than_the_binomial` |
+| The confirmatory runner reproduces the development pipeline | every result | `confirmatory.run_dataset` | `test_confirmatory.py::test_runner_matches_the_development_runner` |
+
 ## Change log
 
 On 2026-12-20, Propositions 1 and 2 were written with proofs. Later the same day the assumptions
@@ -535,3 +629,7 @@ settings was added, the document was set in GitHub's mathematics syntax, and sec
 bias: Proposition 3 and Corollary 3, with an exact check by enumeration), 3 (the ensemble bound:
 Proposition 4, Corollary 4 and the prediction for the development study) and 4 (the misspecified
 prior: Proposition 5) were added.
+
+On 2026-12-30 the assumption (A2) was stated in full, Section 5 was added, and for the
+confirmatory protocol Section 6 (Proposition 6, heterogeneous trials, the population of each
+family, multiplicity) and Section 7 (statements, code and tests) were added.

@@ -5,8 +5,11 @@
 #   make reproduce-paper   the paper from those results
 #   make verify-artifacts  every file against results/MANIFEST.sha256
 #   make reproduce         all of the above, after the tests
-# The held-out run gets its own target when the preregistration is frozen. WORKERS sets the number
-# of processes.
+#   make rehearse-confirmatory  the confirmatory pipeline on stand-ins (no held-out family)
+#   make verify-protocol   the hashes that identify the frozen protocol
+#   make reproduce-confirmatory  the confirmatory study (only after the preregistration-v1.0 tag;
+#                          about 80 minutes on 4 cores) and its report
+# WORKERS sets the number of processes.
 
 PY ?= python
 WORKERS ?= 4
@@ -24,11 +27,13 @@ ABL := $(foreach a,noise alpha0.1 alpha10 reuse gamma0.8 gamma0.95,$(foreach f,F
 EXT := $(foreach f,F1 F2 F3,$(RAW)/ext_robust_uniform_$(f).csv) \
        $(foreach f,F1 F2 F3 L1,$(RAW)/ext_ensemble_calibrated_$(f).csv)
 EXT_TABLES := results/ablations.md results/extensions.md
+# the stand-in rehearsal of the confirmatory pipeline (PREREGISTRATION.md v1.0, §8)
+REH := $(foreach a,SG2 SG3 SG4 SG4c0.1 SG4c10,$(foreach e,0 1 2 3 4 5,$(RAW)/rehearsal/conf_$(a)_e$(e).csv))
 # the linear family L1 (preregistration §5a), one part per behaviour mix
 L1 := $(foreach e,0 1 2 3 4 5,$(RAW)/dev_L1_e$(e).csv)
 
 .PHONY: reproduce reproduce-dev reproduce-paper verify-artifacts test study tables figures paper \
-	manifest check clean-raw extensions
+	manifest check clean-raw extensions rehearse-confirmatory verify-protocol reproduce-confirmatory
 
 reproduce: test reproduce-dev reproduce-paper verify-artifacts
 
@@ -104,6 +109,21 @@ results/extensions.md: $(DEV) $(EXT) $(L1)
 figures: $(DEV)
 	$(PY) scripts/figures.py $(DEV)
 
+rehearse-confirmatory:
+	$(PY) scripts/confirmatory_rehearsal.py $(RAW)/rehearsal $(WORKERS)
+	$(PY) scripts/confirmatory_report.py $(RAW)/rehearsal --standin > results/confirmatory_rehearsal.md
+
+verify-protocol:
+	@$(PY) -c "import hashlib; from offcal import confirmatory as cf; \
+	print('PREREGISTRATION.md', hashlib.sha256(open('PREREGISTRATION.md','rb').read()).hexdigest()); \
+	print('configuration     ', cf.config_sha256()); \
+	print('frozen and unchanged:', cf.heldout_allowed())"
+	@git rev-parse --verify --quiet refs/tags/preregistration-v1.0^{commit} || echo "no preregistration-v1.0 tag"
+
+reproduce-confirmatory:
+	$(PY) scripts/run_confirmatory.py $(RAW) $(WORKERS)
+	$(PY) scripts/confirmatory_report.py $(RAW) > results/confirmatory.md
+
 # the paper: number macros and tables from the raw results, then LaTeX
 paper: figures
 	$(PY) scripts/paper_tables.py
@@ -114,7 +134,7 @@ manifest:
 	$(PY) scripts/manifest.py $(DEV) $(TABLES) $(FIGS) $(ABL) $(EXT) $(EXT_TABLES) $(L1) results/l1_tables.md \
 		$(RAW)/diag_l1_prior.csv results/l1_prior.md \
 		$(RAW)/diag_posterior_399.csv results/posterior_draws.md results/confirmatory_oc.md \
-		$(RAW)/ext_ensemble_calibrated_L1.retimed.csv
+		$(RAW)/ext_ensemble_calibrated_L1.retimed.csv $(REH)
 
 check:
 	$(PY) scripts/manifest.py --check

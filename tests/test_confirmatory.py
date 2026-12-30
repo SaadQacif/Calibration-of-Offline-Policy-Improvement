@@ -58,6 +58,13 @@ def test_g4_draws_one_mdp_per_dataset_and_its_policy_ignores_the_kernel():
     assert not np.allclose(cf.environment("SG4", 0, 0, 0).mdp.P, g4(0).P)
 
 
+def test_g3_uses_the_50_draws_of_the_coverage_table_20_datasets_each():
+    """scripts/heldout_coverage.py counts G3's low-coverage datasets as 20 per draw and cell."""
+    draws = [cf.environment("SG3", 0, 0, r).draw for r in range(cf.R)]
+    assert draws == [r // 20 for r in range(cf.R)]
+    assert cf.environment("SG2", 3, 1, 999).draw == 0
+
+
 def test_validation_rejects_wrong_rows():
     rows = cf.run_dataset("SG2", 1, 0, 3)
     with pytest.raises(ValueError):

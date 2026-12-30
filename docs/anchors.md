@@ -123,3 +123,12 @@ used to choose its clip level, that a WIS resample whose weights are all zero co
 rather than as an estimate of zero, that resampled models give unseen pairs a self-loop, that
 SPIBB's two bootstrapping rules differ at a count equal to $`N_\wedge`$, and that a bound equal to
 the true improvement is not a miss. A test was added for each, and all 23 bugs are now caught.
+
+For the confirmatory protocol (v1.0) the check was extended on 2026-12-30 to the code written or
+changed for it, with nine further planted bugs: the candidate allowed to pick an untried action at
+a tie, G4's reference policy drawn from the stream of its transitions, held-out arms served
+without the freeze tag, G4's draws shared between cells, G3's datasets assigned to other draws than
+the coverage table counts, rows with a missing or repeated method accepted, a completion marker
+not bound to the configuration, an incomplete dataset inside a part accepted, and a live writer's
+lock taken over. The rank bug was rewritten for the exact rational computation of the rank. All 32
+are caught (`scripts/mutation_check.py`).

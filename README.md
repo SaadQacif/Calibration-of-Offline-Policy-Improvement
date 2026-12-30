@@ -10,11 +10,15 @@ often its lower bound on the improvement lies above the true improvement (the bo
 which a level-$`\delta`$ bound promises to keep at most $`\delta`$), as a function of data coverage
 and sample size.
 
-> **Status.** The study is preregistered (`PREREGISTRATION.md`, draft v0.13, not yet frozen). The
-> development study on three development families is complete and written up
-> (`docs/development_study.md`). The confirmatory run on seven held-out families has not been made:
-> it waits for the preregistration to be frozen, and no method has ever been run on those
-> families. Every result in this repository is exploratory until then.
+> **Status.** The confirmatory protocol is preregistered as v1.0 (`PREREGISTRATION.md`): two
+> investigations, coverage-dependent calibration of ensemble bounds and Bayesian calibration under
+> matched and misspecified priors, on three held-out families (river swim, sparse random MDPs and
+> Dirichlet MDPs drawn from the posterior's prior). `docs/SCOPE_REFINEMENT.md` explains how it was
+> refined from the earlier draft, which is kept in `docs/archive/`. The development study on the
+> families F1 to F3 and the linear family L1 is complete and written up
+> (`docs/development_study.md`, `docs/linear_family.md`). No certification
+> method has been run on a held-out family, and every result in this repository is exploratory
+> until the confirmatory run is made under the frozen protocol.
 
 ## Results so far (development families, exploratory)
 
@@ -36,15 +40,16 @@ level and sample size, and the posterior bound missed in 11.2% of datasets.
 
 | Path | Contents |
 |---|---|
-| `PREREGISTRATION.md` | Question, metric, hypotheses and decision rules with their operating characteristics, families, methods, grid, analysis plan, change log |
-| `docs/derivations.md` | Proofs: calibration of the posterior bound (exact at finite $`M`$), selection bias, the ensemble's miss rate, the posterior under a misspecified prior; each with a numerical check |
+| `PREREGISTRATION.md` | The confirmatory protocol v1.0: question, arms, methods, decision rules with their operating characteristics, inference, execution |
+| `docs/SCOPE_REFINEMENT.md`, `docs/archive/` | How the confirmatory programme was refined, and the earlier draft v0.18 under which the development study ran |
+| `docs/derivations.md` | Proofs: calibration of the posterior bound (exact at finite $`M`$), selection bias, the ensemble's miss rate, the posterior under a misspecified prior, the facts the confirmatory rules rely on; each with a numerical check, and a table from each statement to its code and tests |
 | `docs/development_study.md` | The development study: tables, figures, the scored theory prediction and its diagnostics |
 | `docs/extensions.md` | The ablations and the two exploratory certifiers (uniform robust, simulation-calibrated ensemble) on the development families |
 | `docs/linear_family.md` | The linear family L1 with known features, including bootstrapped linear fitted-Q evaluation |
 | `docs/suite.md`, `docs/datasheet.md` | The reusable calibration suite: plug in a certifier, get miss rate, power and calibration curves against exact truth; its data sheet |
 | `docs/anchors.md` | Each method checked against its published source |
 | `docs/pilot.md`, `docs/hyperparameters.md`, `docs/benchmarks.md` | Timing pilot, the hyperparameter search, speed of the exact core |
-| `src/offcal/` | Exact-evaluation core (`mdp`, `exact`, `sparse`), families (`families`, `heldout`, `tictactoe`, `linear`), coverage and reference policies (`coverage`), seeded datasets (`data`), off-policy estimators (`ope`), certifier interface (`benchmark`), methods (`certifiers`, `posterior`, `trackb`, `constructive`, `linear`), runner (`runner`), suite (`suite`), theory and prediction scoring (`theory`, `predictions`), result digests (`reproduce`) |
+| `src/offcal/` | Exact-evaluation core (`mdp`, `exact`, `sparse`), families (`families`, `heldout`, `tictactoe`, `linear`), coverage and reference policies (`coverage`), seeded datasets (`data`), off-policy estimators (`ope`), certifier interface (`benchmark`), methods (`certifiers`, `posterior`, `trackb`, `constructive`, `linear`), runners (`runner`, `confirmatory`), suite (`suite`), theory and prediction scoring (`theory`, `predictions`), result digests (`reproduce`) |
 | `tests/` | Exact values against rational arithmetic, brute force and an independent solver; sampler goodness-of-fit tests; method checks; a pinned digest of a small study run |
 | `scripts/` | Every number, table and figure; `run_suite.py` runs a new certifier on the suite |
 | `examples/` | A complete example certifier |

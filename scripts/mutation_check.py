@@ -20,8 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 MUTANTS = [
     ("certifiers.py", "out[i] = x[k - 1]", "out[i] = x[k]", "order statistic off by one"),
-    ("posterior.py", "return int(math.floor(delta * (n_samples + 1) + 1e-9))",
-     "return int(math.ceil(delta * (n_samples + 1) - 1e-9))", "rank rounded up"),
+    ("posterior.py", "k = math.floor(Fraction(repr(float(delta))) * (n_samples + 1))",
+     "k = math.ceil(Fraction(repr(float(delta))) * (n_samples + 1))", "rank rounded up"),
     ("certifiers.py", "se = x.std(ddof=1) / np.sqrt(m)", "se = x.std(ddof=0) / np.sqrt(m)",
      "t bound with biased variance"),
     ("certifiers.py", "stats.t.ppf(1.0 - np.asarray(deltas), m - 1) * se",
@@ -66,15 +66,39 @@ MUTANTS = [
      "miss = np.array([bound(r) >= r[\"delta_true\"] for r in rs])", "bound miss counts ties"),
     ("runner.py", "fill = -np.inf if failures == \"no_claim\" else np.inf",
      "fill = np.inf if failures == \"no_claim\" else np.inf", "failures counted as claims"),
+    # added for the confirmatory protocol (v1.0)
+    ("benchmark.py", "return np.where(tried_valid.any(axis=1, keepdims=True), tried_valid, problem.valid)",
+     "return problem.valid", "candidate may pick an untried action at a tie"),
+    ("heldout.py", "rng = dataset_rng(stream, seed, 1)\n    return rng.dirichlet(np.ones(3), size=15)",
+     "rng = dataset_rng(stream, seed)\n    return rng.dirichlet(np.ones(3), size=15)",
+     "G4 policy drawn from the transitions' stream"),
+    ("confirmatory.py", "        return False\n    changed = ", "        return True\n    changed = ",
+     "held-out arms served without the freeze tag"),
+    ("confirmatory.py", "return 1000 * (len(N_GRID) * eps_index + n_index) + replicate",
+     "return 1000 * (eps_index + n_index) + replicate", "G4 draws shared between cells"),
+    ("confirmatory.py", "    if sorted(names) != sorted(METHODS) or len(set(names)) != len(names):",
+     "    if not set(names) <= set(METHODS):", "rows with a missing or repeated method accepted"),
+    ("confirmatory.py", "    for k in (\"canonical\", \"bytes_sha256\", \"config_sha256\", \"protocol_sha256\"):",
+     "    for k in (\"canonical\", \"bytes_sha256\", \"protocol_sha256\"):",
+     "marker not bound to the configuration"),
+    ("confirmatory.py", "        elif i != len(order) - 1:", "        elif False:",
+     "incomplete dataset inside a part accepted"),
+    ("confirmatory.py", "        if host == socket.gethostname() and not _alive(int(pid)):",
+     "        if True:", "a live writer's lock taken over"),
+    ("confirmatory.py", "draw = replicate // (R // DRAWS)", "draw = replicate % DRAWS",
+     "G3 draws not those of the coverage table"),
 ]
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--python", default=sys.executable)
+    ap.add_argument("--start", type=int, default=0, help="first mutant to run (0-based)")
+    ap.add_argument("--stop", type=int, default=None, help="mutant to stop before")
     args = ap.parse_args()
     killed = 0
-    for fname, old, new, desc in MUTANTS:
+    todo = MUTANTS[args.start:args.stop]
+    for fname, old, new, desc in todo:
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp) / "repo"
             shutil.copytree(ROOT, work, ignore=shutil.ignore_patterns(".git", "results", "*.pyc"))
@@ -89,7 +113,7 @@ def main():
             ok = r.returncode != 0
             killed += ok
             print(f"{'killed  ' if ok else 'SURVIVED'} {fname:14s} {desc}", flush=True)
-    print(f"\n{killed} of {len(MUTANTS)} mutants killed")
+    print(f"\n{killed} of {len(todo)} mutants killed")
 
 
 if __name__ == "__main__":

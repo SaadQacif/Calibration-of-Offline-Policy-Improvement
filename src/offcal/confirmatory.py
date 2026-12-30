@@ -98,12 +98,13 @@ def _git(*args: str) -> subprocess.CompletedProcess:
 
 
 def heldout_allowed() -> bool:
-    """True only when the freeze tag exists and PREREGISTRATION.md and this module are unchanged
-    since it, so that held-out data are drawn only under the frozen protocol."""
+    """True only when the freeze tag exists and PREREGISTRATION.md, this module and the report
+    script are unchanged since it, so that held-out data are drawn only under the frozen
+    protocol."""
     if _git("rev-parse", "--verify", "--quiet", f"refs/tags/{FREEZE_TAG}").returncode != 0:
         return False
     changed = _git("diff", "--quiet", FREEZE_TAG, "--", "PREREGISTRATION.md",
-                   "src/offcal/confirmatory.py")
+                   "src/offcal/confirmatory.py", "scripts/confirmatory_report.py")
     return changed.returncode == 0
 
 

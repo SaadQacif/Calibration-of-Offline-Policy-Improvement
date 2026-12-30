@@ -14,6 +14,9 @@ II-b is supported if both arms pass, rejected if either fails, inconclusive othe
 method 6 against the empirical-Bernstein and robust-model bounds on G4, with paired bootstrap
 intervals (10,000 resamples, seed 0), is descriptive and decides nothing.
 
+Every decision is computed with failures counted as no claim and again with failures counted as
+misses; a decision that differs between the two is inconclusive (§7.4).
+
 Usage: python scripts/confirmatory_report.py results/raw [--standin]
 """
 
@@ -73,23 +76,72 @@ def power(rs: list[dict]) -> float:
     return sum(cert(r) for r in big) / len(big) if big else float("nan")
 
 
-def paired_power_interval(a: list[dict], b: list[dict], seed: int = 0) -> tuple[float, float]:
+def _bootstrap(stat, n: int, resamples: int = 10_000, seed: int = 0) -> tuple[float, float]:
+    rng = np.random.default_rng(seed)
+    vals = np.empty(resamples)
+    for start in range(0, resamples, 500):
+        idx = rng.integers(0, n, size=(min(500, resamples - start), n))
+        vals[start:start + len(idx)] = [stat(i) for i in idx]
+    return float(np.quantile(vals, 0.025)), float(np.quantile(vals, 0.975))
+
+
+def paired_power_interval(a: list[dict], b: list[dict]) -> tuple[float, float]:
     key = {(r["eps"], r["n"], r["replicate"]): r for r in b}
     pairs = [(r, key[(r["eps"], r["n"], r["replicate"])]) for r in a
              if r["delta_true"] >= 0.1 * r["value_range"]]
     if not pairs:
         return float("nan"), float("nan")
-    x = np.array([cert(p) for p, _ in pairs], dtype=float)
-    y = np.array([cert(q) for _, q in pairs], dtype=float)
-    rng = np.random.default_rng(seed)
-    idx = rng.integers(0, len(x), size=(10_000, len(x)))
-    diffs = x[idx].mean(axis=1) - y[idx].mean(axis=1)
-    return float(np.quantile(diffs, 0.025)), float(np.quantile(diffs, 0.975))
+    d = np.array([float(cert(p)) - float(cert(q)) for p, q in pairs])
+    return _bootstrap(lambda i: d[i].mean(), len(d))
+
+
+def draw_clustered_interval(rs: list[dict]) -> tuple[float, float]:
+    """Resample G3's MDP draws with all their datasets (§7.2); descriptive."""
+    draws = sorted({int(r["draw"]) for r in rs})
+    if not draws:
+        return float("nan"), float("nan")
+    k = np.array([sum(miss(r) for r in rs if int(r["draw"]) == d) for d in draws], dtype=float)
+    m = np.array([sum(1 for r in rs if int(r["draw"]) == d) for d in draws], dtype=float)
+    return _bootstrap(lambda i: k[i].sum() / m[i].sum(), len(draws))
 
 
 def fmt(t: tuple) -> str:
     k, n, p, lo, hi = t
-    return f"{p:.4f} [{lo:.4f}, {hi:.4f}] ({k} of {n})"
+    return f"{p:.4f} [{lo:.4f}, {hi:.4f}] ({k} of {n})" if n else "no datasets"
+
+
+def low(rs: list[dict]) -> list[dict]:
+    return [r for r in rs if r["cstar"] >= LOW]
+
+
+def investigation_one(by: dict, failures: str) -> tuple[str, dict]:
+    classes = {}
+    for arm in ("G2", "G3", "G4"):
+        t = rate(low(by[arm]["ensemble_independent"]), failures)
+        classes[arm] = ("no datasets" if not t[1] else "above" if t[3] > TAU
+                        else "below" if t[4] < TAU else "unresolved")
+    v = list(classes.values())
+    verdict = ("supported" if v.count("above") >= 2 else
+               "rejected" if v.count("below") >= 2 else "inconclusive")
+    return verdict, classes
+
+
+def investigation_two(by: dict, failures: str) -> tuple[str, str, dict]:
+    t = rate(by["G4"]["posterior"], failures)
+    a = ("supported" if DELTA - ETA <= t[3] and t[4] <= DELTA + ETA
+         else "rejected" if t[4] < DELTA - ETA or t[3] > DELTA + ETA else "inconclusive")
+    arms = {}
+    for arm in ("G4c0.1", "G4c10"):
+        u = rate(by[arm]["posterior"], failures)
+        arms[arm] = ("passes" if u[4] <= 2 * DELTA else
+                     "fails" if u[3] > 2 * DELTA else "unresolved")
+    b = ("rejected" if "fails" in arms.values() else
+         "supported" if all(x == "passes" for x in arms.values()) else "inconclusive")
+    return a, b, arms
+
+
+def _final(v1: str, v2: str) -> str:
+    return v1 if v1 == v2 else "inconclusive"
 
 
 def main() -> None:
@@ -103,75 +155,85 @@ def main() -> None:
     by = {arm: {m: [r for r in rs if r["method"] == m] for m in cf.METHODS}
           for arm, rs in data.items()}
     label = "stand-in rehearsal" if a.standin else "confirmatory study"
+    allrows = [r for rs in data.values() for r in rs]
     print(f"# Results of the {label}\n")
     print("Datasets per arm: " + ", ".join(f"{name(arm)} {len(by[arm]['posterior'])}"
-                                            for arm in cf.ARMS) + ".\n")
+                                            for arm in cf.ARMS) + ".")
+    cpu = sum(r["seconds"] for r in allrows) / 3600
+    print(f"Method time: {cpu:.2f} CPU-hours; GPU-hours: 0.\n")
 
-    print("## Investigation I: the independent-target ensemble under low coverage\n")
-    print("| Family | low-coverage miss rate at 0.05 | class | adequate-coverage miss rate |")
+    v1, classes = investigation_one(by, "no_claim")
+    w1, classes_m = investigation_one(by, "claim")
+    v2a, v2b, arms = investigation_two(by, "no_claim")
+    w2a, w2b, arms_m = investigation_two(by, "claim")
+    print("## Decisions\n")
+    print("| Decision | failures as no claim | failures as misses | verdict |")
     print("|---|---|---|---|")
-    classes = []
+    for lab, x, y in (("Investigation I", v1, w1), ("Investigation II-a", v2a, w2a),
+                      ("Investigation II-b", v2b, w2b)):
+        print(f"| {lab} | {x} | {y} | **{_final(x, y)}** |")
+
+    print("\n## Investigation I: the independent-target ensemble under low coverage\n")
+    print("| Family | low-coverage miss rate at 0.05 | class | class, failures as misses | "
+          "adequate-coverage miss rate |")
+    print("|---|---|---|---|---|")
     for arm in ("G2", "G3", "G4"):
         rs = by[arm]["ensemble_independent"]
-        low = [r for r in rs if r["cstar"] >= LOW]
         ok = [r for r in rs if r["cstar"] < LOW]
-        t = rate(low)
-        c = "above" if t[3] > TAU else "below" if t[4] < TAU else "unresolved"
-        classes.append(c)
-        print(f"| {name(arm)} | {fmt(t)} | {c} | {fmt(rate(ok)) if ok else '--'} |")
-    above, below = classes.count("above"), classes.count("below")
-    verdict = "supported" if above >= 2 else "rejected" if below >= 2 else "inconclusive"
-    print(f"\nInvestigation I is **{verdict}** ({above} above, {below} below).\n")
+        print(f"| {name(arm)} | {fmt(rate(low(rs)))} | {classes[arm]} | {classes_m[arm]} | "
+              f"{fmt(rate(ok))} |")
+    lo, hi = draw_clustered_interval(low(by["G3"]["ensemble_independent"]))
+    print(f"\n{name('G3')}, draw-clustered bootstrap interval of the low-coverage miss rate "
+          f"(descriptive): [{lo:.4f}, {hi:.4f}].\n")
 
     print("Every retained method, miss rate and power by coverage (delta = 0.05):\n")
     print("| Family | Method | miss rate, low | power, low | miss rate, adequate | "
           "power, adequate |")
     print("|---|---|---|---|---|---|")
-    for arm in ("G2", "G3", "G4"):
+    for arm in cf.ARMS:
         for m in cf.METHODS:
             rs = by[arm][m]
-            low = [r for r in rs if r["cstar"] >= LOW]
-            ok = [r for r in rs if r["cstar"] < LOW]
             cells = []
-            for grp in (low, ok):
+            for grp in (low(rs), [r for r in rs if r["cstar"] < LOW]):
                 cells += ([f"{rate(grp)[2]:.4f}", f"{power(grp):.4f}"] if grp else ["--", "--"])
             print(f"| {name(arm)} | {m} | " + " | ".join(cells) + " |")
 
     print("\n## Investigation II: the posterior bound, matched and misspecified priors\n")
     post = by["G4"]["posterior"]
-    t = rate(post)
-    matched = ("passes" if DELTA - ETA <= t[3] and t[4] <= DELTA + ETA
-               else "fails" if t[4] < DELTA - ETA or t[3] > DELTA + ETA else "inconclusive")
-    print(f"Matched arm ({name('G4')}): {fmt(t)}, equivalence to 0.05 within 0.01 "
-          f"**{matched}**.\n")
-    mis = []
+    print(f"II-a, {name('G4')}: {fmt(rate(post))}; equivalence to 0.05 within 0.01: {v2a}.\n")
     for arm in ("G4c0.1", "G4c10"):
-        t = rate(by[arm]["posterior"])
-        v = "passes" if t[4] <= 2 * DELTA else "fails" if t[3] > 2 * DELTA else "inconclusive"
-        mis.append(v)
-        print(f"Misspecified arm {name(arm)}: {fmt(t)}, at most 0.10 **{v}**.\n")
-    v2a = {"passes": "supported", "fails": "rejected"}.get(matched, "inconclusive")
-    v2b = ("rejected" if "fails" in mis else
-           "supported" if all(x == "passes" for x in mis) else "inconclusive")
-    print(f"Investigation II-a (calibration under the prior) is **{v2a}**; II-b (miss rate at "
-          f"most 0.10 under both misspecified priors) is **{v2b}**.\n")
+        print(f"II-b, {name(arm)}: {fmt(rate(by[arm]['posterior']))}; at most 0.10: "
+              f"{arms[arm]} (failures as misses: {arms_m[arm]}).\n")
     for m in ("hcope_eb", "robust_model"):
         lo, hi = paired_power_interval(post, by["G4"][m])
-        print(f"Power, posterior minus {m} on {name('G4')} (descriptive): [{lo:.4f}, {hi:.4f}].\n")
-    ties = sum(1 for r in post if not r["failed"] and r["lb_0.05"] == r["delta_true"])
-    print(f"Datasets of {name('G4')} whose posterior bound equals the truth exactly: {ties}.\n")
+        print(f"Power, posterior minus {m} on {name('G4')} (descriptive): "
+              f"[{lo:.4f}, {hi:.4f}].\n")
 
-    print("## Failures, sensitivity and numerical exactness\n")
-    allrows = [r for rs in data.values() for r in rs]
-    fails = sum(r["failed"] for r in allrows)
-    print(f"Failed rows: {fails} of {len(allrows)}.")
-    for arm in ("G2", "G3", "G4"):
-        rs = [r for r in by[arm]["ensemble_independent"] if r["cstar"] >= LOW]
-        print(f"{name(arm)}, ensemble low coverage, failures counted as misses: "
-              f"{fmt(rate(rs, 'claim'))}")
+    print("## Miss rate by cell, delta = 0.05\n")
+    print("| Arm | Method | eps | " + " | ".join(f"n = {n}" for n in cf.N_GRID) + " |")
+    print("|---|---|---|" + "---|" * len(cf.N_GRID))
+    for arm in cf.ARMS:
+        for m in cf.METHODS:
+            for eps in cf.EPS_GRID:
+                cells = []
+                for n in cf.N_GRID:
+                    rs = [r for r in by[arm][m] if r["eps"] == eps and r["n"] == n]
+                    cells.append(f"{rate(rs)[2]:.3f}" if rs else "--")
+                print(f"| {name(arm)} | {m} | {eps:g} | " + " | ".join(cells) + " |")
+
+    print("\n## Failures and numerical exactness\n")
+    for arm in cf.ARMS:
+        for m in cf.METHODS:
+            f = sum(r["failed"] for r in by[arm][m])
+            if f:
+                print(f"Failures, {name(arm)}, {m}: {f} of {len(by[arm][m])}.")
+    print(f"Failed rows: {sum(r['failed'] for r in allrows)} of {len(allrows)}.")
     close = sum(1 for r in allrows if not r["failed"] and math.isfinite(r["lb_0.05"])
                 and abs(r["lb_0.05"] - r["delta_true"]) <= 1e-12 * r["value_range"])
+    ties = sum(1 for arm in ("G4", "G4c0.1", "G4c10") for r in by[arm]["posterior"]
+               if not r["failed"] and r["lb_0.05"] == r["delta_true"])
     print(f"Bounds at delta = 0.05 within 1e-12 of the value range of the truth: {close}.")
+    print(f"Posterior bounds on the G4 arms equal to the truth: {ties}.")
 
 
 if __name__ == "__main__":
