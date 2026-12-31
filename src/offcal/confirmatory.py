@@ -122,6 +122,7 @@ def _git(*args: str) -> subprocess.CompletedProcess:
                           check=False)
 
 
+@cache  # once per process: G4 builds an MDP per dataset, and each check runs git twice
 def heldout_allowed() -> bool:
     """True only when the freeze tag exists and PREREGISTRATION.md, this module and the report
     script are unchanged since it, so that held-out data are drawn only under the frozen
@@ -359,6 +360,11 @@ def check_marker(path: Path) -> bool:
 
 
 def _alive(pid: int) -> bool:
+    """Whether a process with this id runs on this host. On Windows, where os.kill(pid, 0) would
+    send a console control event, every lock is treated as held, and a stale one is removed by
+    hand (`_Lock` says so)."""
+    if os.name == "nt":
+        return True
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -397,7 +403,8 @@ class _Lock:
             self.path.unlink(missing_ok=True)
             if self._take():
                 return self
-        raise RuntimeError(f"{self.path} exists: another writer holds this part")
+        raise RuntimeError(f"{self.path} exists: another writer holds this part; if no run is "
+                           "writing it, delete the lock file and start again")
 
     def __exit__(self, *exc: object) -> None:
         self.path.unlink(missing_ok=True)
