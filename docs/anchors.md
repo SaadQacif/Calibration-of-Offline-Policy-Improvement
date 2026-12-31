@@ -130,5 +130,7 @@ a tie, G4's reference policy drawn from the stream of its transitions, held-out 
 without the freeze tag, G4's draws shared between cells, G3's datasets assigned to other draws than
 the coverage table counts, rows with a missing or repeated method accepted, a completion marker
 not bound to the configuration, an incomplete dataset inside a part accepted, and a live writer's
-lock taken over. The rank bug was rewritten for the exact rational computation of the rank. All 32
-are caught (`scripts/mutation_check.py`).
+lock taken over. The rank bug was rewritten for the exact rational computation of the rank. When
+G5, G6 and method 12 were added on 2026-12-31, two more followed: method 12 skipping datasets at
+the coverage threshold, and method 12 run on the misspecified arms. All 34 are caught
+(`scripts/mutation_check.py`).

@@ -11,9 +11,10 @@ which a level-$`\delta`$ bound promises to keep at most $`\delta`$), as a functi
 and sample size.
 
 > **Status.** The confirmatory protocol is preregistered as v1.0 (`PREREGISTRATION.md`): two
-> investigations, coverage-dependent calibration of ensemble bounds and Bayesian calibration under
-> matched and misspecified priors, on three held-out families (river swim, sparse random MDPs and
-> Dirichlet MDPs drawn from the posterior's prior). `docs/SCOPE_REFINEMENT.md` explains how it was
+> investigations, coverage-dependent calibration of ensemble bounds (with a test of simulation-based
+> calibration) and Bayesian calibration under matched and misspecified priors, on five held-out
+> families (river swim, sparse random MDPs, Dirichlet MDPs drawn from the posterior's prior, a
+> two-room gridworld and larger sparse MDPs). `docs/SCOPE_REFINEMENT.md` explains how it was
 > refined from the earlier draft, which is kept in `docs/archive/`. The development study on the
 > families F1 to F3 and the linear family L1 is complete and written up
 > (`docs/development_study.md`, `docs/linear_family.md`). No certification

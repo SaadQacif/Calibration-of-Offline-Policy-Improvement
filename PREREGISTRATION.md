@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Version | **1.0** |
-| Date | 2026-12-30 |
+| Date | 2026-12-31 |
 | Author | Saad Qacif |
 | Identity | The frozen protocol is the content of this file, `src/offcal/confirmatory.py` and `scripts/confirmatory_report.py` at the git tag `preregistration-v1.0`. Each finished part of the confirmatory run records the SHA-256 of this file and of the run's configuration (`offcal.confirmatory.config_sha256`) together with the source revision, and `make verify-protocol` prints them. |
-| Freeze rule | The runner serves G2, G3, G4 and the two misspecified arms of G4 only when the tag exists and this file and the runner are unchanged since it (`offcal.confirmatory.heldout_allowed`). Before the tag, no certification method has been run on any of them. |
+| Freeze rule | The runner serves G2 to G6 and the two misspecified arms of G4 only when the tag exists and this file and the runner are unchanged since it (`offcal.confirmatory.heldout_allowed`). Before the tag, no certification method has been run on any of them. |
 
 This version refines the programme of v0.18, which is kept unchanged as
 `docs/archive/PREREGISTRATION_v0.18.md`. `docs/SCOPE_REFINEMENT.md` records what was refined and
@@ -21,10 +21,11 @@ changes it.
 Under what statistical and structural conditions can uncertainty-based certificates of offline
 policy improvement be considered calibrated, and how does their validity deteriorate under
 insufficient coverage or under model misspecification? The confirmatory study answers this with
-two investigations on three held-out families and two controlled variants of one of them.
-Investigation I concerns coverage-dependent calibration of the ensemble lower confidence bound.
-Investigation II concerns the Bayesian posterior bound under its own prior and under misspecified
-priors.
+two investigations on five held-out families and two controlled variants of one of them.
+Investigation I concerns coverage-dependent calibration of the ensemble lower confidence bound,
+and, as a secondary decision, whether calibrating the ensemble by simulation keeps it within the
+tolerance on data it was not tuned on. Investigation II concerns the Bayesian posterior bound
+under its own prior and under misspecified priors.
 
 ## 2. Definitions
 
@@ -103,9 +104,19 @@ $`\mathrm{Dirichlet}(10 \cdot \mathbf{1})`$, while the posterior method keeps as
 $`\mathrm{Dirichlet}(\mathbf{1})`$. Their rewards follow the same law as G4's but are not the same
 numbers, because the reward draws follow the transition draws in the stream.
 
-**Reference policy of G2 and G3.** The softmax of $`Q^*`$ at the temperature that puts
+**G5, two-room gridworld**, one fixed MDP. An 8 by 8 grid; a wall fills column 4 except a one-cell
+door at row 4; start (0, 0), goal (+1) at (7, 7) in the far room, absorbing. The intended move
+happens with probability 0.8, otherwise one of the other three (0.2/3 each); moving into the
+border or the wall leaves the agent in place; each step costs 0.01.
+
+**G6, larger sparse MDPs**: $`|S| = 50`$, $`|A| = 5`$, each $`P(\cdot \mid s, a)`$ putting
+$`\mathrm{Dirichlet}(\mathbf{1})`$ weights on 2 distinct next states chosen uniformly at random,
+rewards $`\sim U[-1, 1]`$, uniform start state, from G6's own seed stream. As in G3, fifty MDPs
+are drawn and replicate $`r`$ of every cell uses draw $`\lfloor r / 20 \rfloor`$.
+
+**Reference policy of G2, G3, G5 and G6.** The softmax of $`Q^*`$ at the temperature that puts
 $`J(\pi_{\mathrm{ref}})`$ halfway between $`J(\mathrm{uniform})`$ and $`J(\pi^*)`$ (archived v0.18,
-§4.3). The behaviour policy of these two families depends on the MDP, so no Bayesian guarantee is
+§4.3). The behaviour policy of these families depends on the MDP, so no Bayesian guarantee is
 claimed on them.
 
 **Exact coverage** (`scripts/heldout_coverage.py`, method-independent; G4 counted on exactly the
@@ -116,25 +127,30 @@ claimed on them.
 | G2 | 2.0 | 5.3 | 17.2 | 65.5 | 157.4 | 292.3 | 16,000 |
 | G3, median of 50 draws | 4.0 | 4.6 | 5.7 | 7.5 | 8.9 | 10.0 | 3,600 |
 | G4, median of 4,000 draws per ε | 44.5 | 10.2 | 6.1 | 4.5 | 4.1 | 4.0 | 5,964 |
+| G5 | 10.6 | 16.7 | 34.5 | 125.0 | 496.8 | 1,589.3 | 24,000 |
+| G6, median of 50 draws | 7.2 | 9.2 | 13.0 | 18.7 | 23.4 | 27.7 | 17,920 |
 
 ## 4. Design
 
 The grid is $`\varepsilon \in \{0, 0.25, 0.5, 0.75, 0.9, 1\}`$ and
 $`n \in \{50, 200, 1{,}000, 5{,}000\}`$ trajectories, with $`R = 1{,}000`$ datasets per cell, so each
-arm has 24,000 datasets and the study has 120,000. Every retained method runs on every dataset,
+arm has 24,000 datasets and the study has 168,000. The five retained methods of §5 run on every
+dataset, and method 12 runs, in addition, on the 25,564 low-coverage datasets of G2, G3 and G4,
 so the methods are compared on identical data.
 
 Every dataset is generated from numpy's `SeedSequence` with spawn keys built from the root
-20261230, the arm's identifier (G2 12, G3 13, G4 14, G4c0.1 15, G4c10 16), the indices of
+20261230, the arm's identifier (G2 12, G3 13, G4 14, G4c0.1 15, G4c10 16, G5 17, G6 18), the
+indices of
 $`\varepsilon`$ and $`n`$, and the replicate. Each method's randomness comes from the root 20261231
-with the same keys and the method's position in the list of §5. These roots and identifiers are
+with the same keys and the method's position in the list of §5 (method 12 is sixth). These roots and identifiers are
 used by no earlier part of the study. Datasets in different cells are independent, and a dataset
 at one $`n`$ is a fresh draw, not an extension of a smaller one.
 
 ## 5. Methods
 
-Five methods are run, numbered as in v0.18, in the order 2, 6, 7 with shared targets, 7 with
-independent targets, 10. Each is given the state and action sets, $`\gamma`$, $`H`$, $`\rho_0`$,
+Six methods are run, numbered as in v0.18, in the order 2, 6, 7 with shared targets, 7 with
+independent targets, 10 and 12; the first five on every dataset and method 12 on the low-coverage
+datasets of G2, G3 and G4, a choice made for cost, before any data, from exact coverage alone. Each is given the state and action sets, $`\gamma`$, $`H`$, $`\rho_0`$,
 the behaviour policy, the reward function and the range of one step's reward, and never the
 transition kernel. Levels are $`\delta \in \{0.01, 0.05, 0.10, 0.20\}`$; every decision is at
 $`\delta = 0.05`$.
@@ -170,7 +186,17 @@ maximum-likelihood kernel of the whole dataset, with a union bound over pairs, o
 events and over the possible counts (archived v0.18, §5). A distribution-free finite-sample bound,
 valid for every policy at once.
 
-Methods 1, 4, 5, 8 (SPIBB), 11, 12 and 13 are not run on the held-out arms (§9).
+**Method 12, simulation-calibrated ensemble**: the independent-target ensemble at a nominal level
+chosen by a parametric double bootstrap. One hundred synthetic datasets of the same size are drawn
+from the maximum-likelihood MDP of the whole dataset; each goes through the split, the candidate
+rule and the ensemble, and is scored against its exact improvement in that MDP. For each target
+$`\delta`$ the level used is the largest of $`\{0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1,
+0.2, 0.3\}`$ whose simulated miss rate is at most $`\delta`$, and the method makes no claim if none
+is. It has no guarantee; its calibrated level carries the Monte Carlo error of 100 simulations.
+On the development families it lowered the ensemble's miss rate on every family and kept it above
+0.05 on the gridworld F2 (`docs/extensions.md`), which the protocol treats as exploratory.
+
+Methods 1, 4, 5, 8 (SPIBB), 11 and 13 are not run on the held-out arms (§9).
 
 ## 6. Decisions
 
@@ -186,25 +212,36 @@ by `scripts/confirmatory_oc.py` (`results/confirmatory_oc.md`) and the decisions
 coverage: its miss rate at $`\delta = 0.05`$ exceeds the practical tolerance $`\tau = 0.10`$ on
 datasets with $`C^* \ge 10`$.
 
-*Statistic and rule.* For each of G2, G3 and G4, the miss rate is pooled over that family's
-low-coverage datasets (16,000, 3,600 and 5,964). A family is above if the lower end of its interval
-exceeds $`\tau`$, below if the upper end is under $`\tau`$, and unresolved otherwise. The claim is
-supported if at least two families are above, rejected if at least two are below, and
-inconclusive otherwise; the two cannot both hold. The threshold $`C^* \ge 10`$ and $`\tau = 0.10`$
+*Statistic and rule.* For each of G2 to G6, the miss rate is pooled over that family's
+low-coverage datasets (16,000, 3,600, 5,964, 24,000 and 17,920). A family is above if the lower
+end of its interval exceeds $`\tau`$, below if the upper end is under $`\tau`$, and unresolved
+otherwise. The claim is supported if at least three families are above, rejected if at least
+three are below, and inconclusive otherwise; the two cannot both hold. The threshold $`C^* \ge 10`$ and $`\tau = 0.10`$
 were set by the author on 2026-12-18 and are unchanged.
 
-*Operating characteristics* (exact binomial computation, all three families at the same true
+*Operating characteristics* (exact binomial computation, all five families at the same true
 rate):
 
 | True miss rate | 0.05 | 0.08 | 0.09 | 0.10 | 0.11 | 0.12 | 0.13 |
 |---|---|---|---|---|---|---|---|
-| Pr(supported) | < 0.0005 | < 0.0005 | < 0.0005 | 0.002 | 0.844 | 1.000 | 1.000 |
-| Pr(rejected) | 1.000 | 1.000 | 0.866 | 0.002 | < 0.0005 | < 0.0005 | < 0.0005 |
+| Pr(supported) | < 0.0005 | < 0.0005 | < 0.0005 | < 0.0005 | 0.996 | 1.000 | 1.000 |
+| Pr(rejected) | 1.000 | 1.000 | 0.998 | < 0.0005 | < 0.0005 | < 0.0005 | < 0.0005 |
 
 A probability printed as "< 0.0005" is positive and below that value, not zero; 1.000 means at
-least 0.9995. At the tolerance itself the rule gives a verdict either way with probability 0.002.
-G3, the smallest set, is classed correctly with probability about one half at 0.09 or 0.11 and
-0.97 to 0.99 at 0.08 or 0.12.
+least 0.9995. G3, the smallest set, is classed correctly with probability about one half at 0.09
+or 0.11 and 0.97 to 0.99 at 0.08 or 0.12; G5 and G6 are classed correctly with probability at
+least 0.99 at either.
+
+*I-b, the simulation-calibrated ensemble (secondary).* On the low-coverage datasets of G2, G3 and
+G4, method 12's miss rate is classed in the same way. The claim that calibration keeps the
+ensemble within the tolerance under low coverage is supported if at least two of the three
+families are below, rejected if at least two are above, and inconclusive otherwise. Method 7 on the
+same datasets, and the power of both, are reported beside it.
+
+| True miss rate | 0.05 | 0.08 | 0.09 | 0.10 | 0.11 | 0.12 | 0.13 |
+|---|---|---|---|---|---|---|---|
+| Pr(supported) | 1.000 | 1.000 | 0.866 | 0.002 | < 0.0005 | < 0.0005 | < 0.0005 |
+| Pr(rejected) | < 0.0005 | < 0.0005 | < 0.0005 | 0.002 | 0.844 | 1.000 | 1.000 |
 
 *Description.* For every method and family, the report gives the miss rate and power on
 low-coverage and adequate-coverage datasets, per cell and pooled, with the same intervals. These
@@ -248,7 +285,7 @@ arms, are reported and decide nothing.
 ### 7.1 Heterogeneous trials
 
 Within a family the datasets are independent, but their miss probabilities differ between cells
-and, in G3, between MDP draws. By Hoeffding (1956, Theorem 4), for a sum of independent Bernoulli
+and, in G3 and G6, between MDP draws. By Hoeffding (1956, Theorem 4), for a sum of independent Bernoulli
 variables with mean probability $`\bar p`$, the probability of reaching a critical count at least
 one count beyond $`N \bar p`$ is no larger than for the binomial with mean $`\bar p`$, and the
 probability of reaching one at or short of $`N \bar p`$ is no smaller. The operating
@@ -260,16 +297,18 @@ probability of the family's datasets.
 
 ### 7.2 Population
 
-For G2, a fixed MDP, the miss rate is over datasets. For G3 it is over datasets given the 50 MDPs
-fixed by their seeds, so the claim is about G3 as fixed here; a draw-clustered bootstrap interval
+For G2 and G5, fixed MDPs, the miss rate is over datasets. For G3 and G6 it is over datasets given
+the 50 MDPs fixed by their seeds, so the claim is about each family as fixed here; a draw-clustered
+bootstrap interval
 (10,000 resamples of the 50 draws with all their datasets) is reported beside it and decides
 nothing. For G4 and its arms each dataset has its own MDP, and the rate is over MDPs and datasets
 together, which is the quantity Propositions 2 and 5 concern.
 
 ### 7.3 Multiplicity
 
-Three decisions are made: Investigation I, II-a and II-b. Each has its own error control, given
-above; at the tolerance Investigation I errs with probability 0.002, II-a's equivalence test
+Four decisions are made: Investigation I, its secondary decision I-b, II-a and II-b. Each has its
+own error control, given above; at the tolerance Investigation I errs with probability below
+0.0005 and I-b with probability 0.002, II-a's equivalence test
 rejects a correct implementation with probability below 0.0005, and II-b rejects with
 probability at most 0.05 when both arms lie exactly at 0.10. No further correction is applied,
 and no other comparison in the report is a decision.
@@ -294,20 +333,21 @@ inconclusive outcome is a result and is reported as such. Only II-a has a theore
 assumptions hold by construction, so only its rejection would indicate a departure of the
 implementation, or of the binary64 computation, from Proposition 2; it would be investigated and
 reported, and the confirmatory results would not be rerun or changed. A miss rate above
-$`\delta`$ for method 7 contradicts no theorem, and one for method 2 or 10 would contradict its
+$`\delta`$ for method 7 or 12 contradicts no theorem, and one for method 2 or 10 would contradict its
 theorem only where its assumptions hold, which they do on every arm here. The Student-$`t`$
 interval of method 1, the Wilson interval used to describe the development study, and the
 bootstrap intervals are approximations and are not used for any decision here.
 
 ## 8. Execution
 
-**Runner.** `offcal.confirmatory` runs the arms in 30 parts (one arm and one $`\varepsilon`$ each),
+**Runner.** `offcal.confirmatory` runs the arms in 42 parts (one arm and one $`\varepsilon`$ each),
 resumable dataset by dataset. Each dataset's rows are written in one write and synced to disk
 under an exclusive lock on the part. On resuming, a torn last line or an incomplete last dataset
 is removed and rerun, and an incomplete or duplicated dataset inside a file stops the run. Every
 dataset's rows are validated before they are written: exactly one row per retained method, keys
 that belong to the part, the expected fields, finite truths, and no NaN bound in a row not marked
-as failed. A finished part gets a marker holding the canonical digest of its rows (independent of
+as failed; which methods a dataset must have follows from its arm and its exact coverage alone.
+A finished part gets a marker holding the canonical digest of its rows (independent of
 order and of timings), the SHA-256 of its bytes, the configuration hash, the protocol hash and the
 source revision; a part counts as finished only if all of them match. Raw results are not
 committed; their hashes are.
@@ -315,14 +355,19 @@ committed; their hashes are.
 **Checks before the run.** On F3 with the development seeds, the confirmatory runner reproduces
 the development runner's rows exactly (`tests/test_confirmatory.py`). A rehearsal of the whole
 pipeline on stand-ins, random MDPs of the arms' sizes and laws drawn from a seed stream no family
-uses (12,000 datasets, every tenth replicate of every cell), had no failures and gave method 6 a
-miss rate of 0.049 [0.041, 0.059] on the stand-in of G4 (`scripts/confirmatory_rehearsal.py`).
-Its figures are not results. Planted-bug checks were rerun on the code changed for this version
+uses (16,800 datasets, every tenth replicate of every cell, with method 12 on the low-coverage
+ones), had no failures and gave method 6 a miss rate of 0.049 [0.041, 0.059] on the stand-in of G4
+(`scripts/confirmatory_rehearsal.py`, `results/confirmatory_rehearsal.md`). Its figures are not
+results. Planted-bug checks were rerun on the code changed for this version
 (`scripts/mutation_check.py`, `docs/anchors.md`).
 
-**Budget.** The allocation is six GPU-hours. The run needs no GPU: on stand-ins every retained
-method together takes 0.04, 0.26 and 0.09 to 0.12 seconds per dataset on one core for G2, G3 and
-the G4 arms, about 4.1 CPU-hours for the whole study and about 80 minutes of wall time on 4 cores.
+**Budget.** The allocation is six GPU-hours. The run needs no GPU. On stand-ins, the five retained
+methods together take 0.04, 0.27, 0.10, 1.65 and 1.16 seconds per dataset on one core for G2,
+G3, G4, G5 and G6, and method 12 takes 1.6 to 2.0 seconds on average on the stand-ins of G2 to G4,
+up to about 5 at $`n = 5{,}000`$ (`scripts/confirmatory_cost.py`,
+`results/confirmatory_cost.json`). The whole study needs about 34
+CPU-hours; the rehearsal, a tenth of it, took 49 minutes of wall time on 4 cores, so the run takes
+about 4 hours on 8 cores and about 8 on 4.
 The report states the CPU-hours used, from the recorded times, and the GPU-hours used, which are
 expected to be zero.
 
@@ -334,17 +379,18 @@ and every result it affects is labelled as deviating from this protocol.
 
 ## 9. What is not confirmatory
 
-The development study and everything run under v0.18 are exploratory. Families G1, G5, G6 and G7
-are specified (archived v0.18, §4.2) and not run; methods 1, 4, 5, 8, 11, 12 and 13, the
-ablations, the continuous-control addendum and the linear family are extensions. None of them is
+The development study and everything run under v0.18 are exploratory. Families G1 and G7 are
+specified (archived v0.18, §4.2) and not run; methods 1, 4, 5, 8, 11 and 13, method 12 outside the
+low-coverage datasets of G2, G3 and G4, the ablations, the continuous-control addendum and the
+linear family are extensions. None of them is
 presented as a result of this study.
 
 ## Change log
 
-**1.0 (2026-12-30).** The confirmatory programme was refined to G2, G3 and G4 with two
-investigations (`docs/SCOPE_REFINEMENT.md`): Investigation I on three families with a two-of-three
-rule, Investigation II split into II-a and II-b with separate verdicts, and the five retained
-methods. Clopper-Pearson intervals replace Wilson intervals for every decision, with the result
+**1.0 (2026-12-31).** The confirmatory programme was refined to five held-out families and two
+misspecified arms with two investigations (`docs/SCOPE_REFINEMENT.md`): Investigation I on G2 to
+G6 with a majority rule and its secondary decision I-b on method 12, Investigation II split into
+II-a and II-b with separate verdicts, and six methods. Clopper-Pearson intervals replace Wilson intervals for every decision, with the result
 of Hoeffding (1956) for heterogeneous trials; G4's low-coverage count is taken on the draws the
 datasets use; seeds, the runner and its storage checks are specified. Versions 0.1 to 0.18 are in
 the change log of `docs/archive/PREREGISTRATION_v0.18.md`.

@@ -14,8 +14,8 @@ from offcal.heldout import g4, g4_reference_policy
 
 
 def test_arm_concentrations():
-    assert [cf._alpha(a) for a in cf.ARMS] == [1.0, 1.0, 1.0, 0.1, 10.0]
-    assert [cf._alpha(a) for a in cf.STANDINS] == [1.0, 1.0, 1.0, 0.1, 10.0]
+    assert [cf._alpha(a) for a in cf.ARMS] == [1.0, 1.0, 1.0, 0.1, 10.0, 1.0, 1.0]
+    assert [cf._alpha(a) for a in cf.STANDINS] == [1.0, 1.0, 1.0, 0.1, 10.0, 1.0, 1.0]
 
 
 def test_held_out_arms_are_refused_before_the_freeze(monkeypatch):
@@ -34,7 +34,7 @@ def test_no_freeze_tag_means_no_held_out_data():
 
 def test_stand_in_rows_hold_every_method_and_validate():
     rows = cf.run_dataset("SG3", 2, 1, 7)
-    assert [r["method"] for r in rows] == list(cf.METHODS)
+    assert [r["method"] for r in rows] == list(cf.expected_methods("SG3", rows[0]["cstar"]))
     cf.validate_rows("SG3", 2, rows)
     assert not any(r["failed"] for r in rows)
     again = cf.run_dataset("SG3", 2, 1, 7)
@@ -63,6 +63,34 @@ def test_g3_uses_the_50_draws_of_the_coverage_table_20_datasets_each():
     draws = [cf.environment("SG3", 0, 0, r).draw for r in range(cf.R)]
     assert draws == [r // 20 for r in range(cf.R)]
     assert cf.environment("SG2", 3, 1, 999).draw == 0
+
+
+def test_method_12_runs_exactly_on_low_coverage_datasets_of_g2_to_g4():
+    assert cf.expected_methods("G4", 10.0) == cf.ALL_METHODS
+    assert cf.expected_methods("G4", 9.999) == cf.METHODS
+    for arm in ("G4c0.1", "G4c10", "G5", "G6", "SG5", "SG6"):
+        assert cf.expected_methods(arm, 1e6) == cf.METHODS
+    env = cf.environment("SG4", 0, 0, 3)
+    rows = cf.run_dataset("SG4", 0, 0, 3)
+    want = cf.ALL_METHODS if rows[0]["cstar"] >= 10 else cf.METHODS
+    assert [r["method"] for r in rows] == list(want)
+    cf.validate_rows("SG4", 0, rows)
+    assert env.draw == cf.g4_draw(0, 0, 3)
+    # the method's random stream is its place in the full list, whatever else runs
+    if rows[0]["cstar"] < 10:
+        rows = cf.run_dataset("SG4", 0, 0, 3, method_list=cf.methods()[:5])
+    with pytest.raises(ValueError):
+        cf.validate_rows("SG4", 0, [r for r in rows if r["method"] != "hcope_eb"])
+
+
+def test_g5_and_g6_stand_ins_run_and_g6_uses_20_datasets_per_draw():
+    assert cf.environment("SG5", 1, 0, 999).draw == 0
+    assert [cf.environment("SG6", 0, 0, r).draw for r in (0, 19, 20, 999)] == [0, 0, 1, 49]
+    for arm in ("SG5", "SG6"):
+        rows = cf.run_dataset(arm, 4, 0, 1)
+        assert [r["method"] for r in rows] == list(cf.METHODS)
+        cf.validate_rows(arm, 4, rows)
+        assert not any(r["failed"] for r in rows)
 
 
 def test_validation_rejects_wrong_rows():

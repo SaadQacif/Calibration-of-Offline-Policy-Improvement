@@ -35,3 +35,37 @@ def test_clopper_pearson_matches_the_beta_quantiles():
 def test_power_counts_only_clear_improvements():
     rows = [_row(0.2, 0.5), _row(-1.0, 0.5), _row(0.01, 0.05)]
     assert rep.power(rows) == 0.5
+
+
+def _family(rate_miss: float, n: int = 4000, cstar: float = 50.0) -> list[dict]:
+    k = round(rate_miss * n)
+    return [dict(_row(1.0 if i < k else -1.0, 0.0), cstar=cstar) for i in range(n)]
+
+
+def test_investigation_one_needs_a_majority_of_five_families():
+    from offcal import confirmatory as cf
+
+    def by(rates):
+        out = {arm: {m: [] for m in cf.ALL_METHODS} for arm in cf.ARMS}
+        for arm, p in zip(rep.INV1_FAMILIES, rates, strict=True):
+            out[arm]["ensemble_independent"] = _family(p)
+        return out
+
+    assert rep.investigation_one(by([0.2, 0.2, 0.2, 0.0, 0.0]), "no_claim")[0] == "supported"
+    assert rep.investigation_one(by([0.2, 0.2, 0.0, 0.0, 0.0]), "no_claim")[0] == "rejected"
+    assert rep.investigation_one(by([0.2, 0.2, 0.1, 0.0, 0.0]), "no_claim")[0] == "inconclusive"
+    low_only = by([0.2] * 5)
+    low_only["G2"]["ensemble_independent"] = _family(0.2, cstar=5.0)  # adequate coverage only
+    v, classes = rep.investigation_one(low_only, "no_claim")
+    assert classes["G2"] == "no datasets" and v == "supported"
+
+
+def test_method_12_decision_counts_families_below_the_tolerance():
+    from offcal import confirmatory as cf
+
+    out = {arm: {m: [] for m in cf.ALL_METHODS} for arm in cf.ARMS}
+    for arm, p in zip(cf.CALIBRATED_ARMS, (0.02, 0.03, 0.3), strict=True):
+        out[arm][cf.CALIBRATED] = _family(p)
+    assert rep.investigation_one_b(out, "no_claim")[0] == "supported"
+    out["G3"][cf.CALIBRATED] = _family(0.3)
+    assert rep.investigation_one_b(out, "no_claim")[0] == "rejected"

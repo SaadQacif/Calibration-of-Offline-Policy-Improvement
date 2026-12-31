@@ -8,7 +8,7 @@
 #   make rehearse-confirmatory  the confirmatory pipeline on stand-ins (no held-out family)
 #   make verify-protocol   the hashes that identify the frozen protocol
 #   make reproduce-confirmatory  the confirmatory study (only after the preregistration-v1.0 tag;
-#                          about 80 minutes on 4 cores) and its report
+#                          about 4 hours on 8 cores) and its report
 # WORKERS sets the number of processes.
 
 PY ?= python
@@ -28,7 +28,7 @@ EXT := $(foreach f,F1 F2 F3,$(RAW)/ext_robust_uniform_$(f).csv) \
        $(foreach f,F1 F2 F3 L1,$(RAW)/ext_ensemble_calibrated_$(f).csv)
 EXT_TABLES := results/ablations.md results/extensions.md
 # the stand-in rehearsal of the confirmatory pipeline (PREREGISTRATION.md v1.0, §8)
-REH := $(foreach a,SG2 SG3 SG4 SG4c0.1 SG4c10,$(foreach e,0 1 2 3 4 5,$(RAW)/rehearsal/conf_$(a)_e$(e).csv))
+REH := $(foreach a,SG2 SG3 SG4 SG4c0.1 SG4c10 SG5 SG6,$(foreach e,0 1 2 3 4 5,$(RAW)/rehearsal/conf_$(a)_e$(e).csv))
 # the linear family L1 (preregistration §5a), one part per behaviour mix
 L1 := $(foreach e,0 1 2 3 4 5,$(RAW)/dev_L1_e$(e).csv)
 

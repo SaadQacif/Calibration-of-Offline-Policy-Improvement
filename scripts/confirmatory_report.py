@@ -1,10 +1,14 @@
 """Decisions and tables of the confirmatory study (PREREGISTRATION.md v1.0, §3), from its parts.
 
-Investigation I: for each of G2, G3 and G4, the independent-target ensemble's bound-miss rate at
+Investigation I: for each of G2 to G6, the independent-target ensemble's bound-miss rate at
 delta = 0.05 over the datasets whose exact coverage is low (C* >= 10), with a Clopper-Pearson 95%
 interval; a family is "above" if the lower end exceeds 0.10, "below" if the upper end is under
-0.10, and unresolved otherwise. Supported if at least two families are above, rejected if at least
-two are below, inconclusive otherwise.
+0.10, and unresolved otherwise. Supported if at least three families are above, rejected if at
+least three are below, inconclusive otherwise.
+
+Investigation I-b (secondary): the same classification of method 12, the simulation-calibrated
+ensemble, on the low-coverage datasets of G2, G3 and G4; supported (its miss rate stays within the
+tolerance) if at least two families are below, rejected if at least two are above.
 
 Investigation II has two parts. II-a: method 6's miss rate on G4 over all 24,000 datasets (no
 conditioning on coverage) is equivalent to 0.05 within 0.01 if its interval lies in [0.04, 0.06],
@@ -114,15 +118,30 @@ def low(rs: list[dict]) -> list[dict]:
     return [r for r in rs if r["cstar"] >= LOW]
 
 
+INV1_FAMILIES = ("G2", "G3", "G4", "G5", "G6")
+
+
+def classify(rs: list[dict], failures: str) -> str:
+    t = rate(rs, failures)
+    return ("no datasets" if not t[1] else "above" if t[3] > TAU
+            else "below" if t[4] < TAU else "unresolved")
+
+
 def investigation_one(by: dict, failures: str) -> tuple[str, dict]:
-    classes = {}
-    for arm in ("G2", "G3", "G4"):
-        t = rate(low(by[arm]["ensemble_independent"]), failures)
-        classes[arm] = ("no datasets" if not t[1] else "above" if t[3] > TAU
-                        else "below" if t[4] < TAU else "unresolved")
+    classes = {arm: classify(low(by[arm]["ensemble_independent"]), failures)
+               for arm in INV1_FAMILIES}
+    v, need = list(classes.values()), len(INV1_FAMILIES) // 2 + 1
+    verdict = ("supported" if v.count("above") >= need else
+               "rejected" if v.count("below") >= need else "inconclusive")
+    return verdict, classes
+
+
+def investigation_one_b(by: dict, failures: str) -> tuple[str, dict]:
+    classes = {arm: classify(low(by[arm][cf.CALIBRATED]), failures)
+               for arm in cf.CALIBRATED_ARMS}
     v = list(classes.values())
-    verdict = ("supported" if v.count("above") >= 2 else
-               "rejected" if v.count("below") >= 2 else "inconclusive")
+    verdict = ("supported" if v.count("below") >= 2 else
+               "rejected" if v.count("above") >= 2 else "inconclusive")
     return verdict, classes
 
 
@@ -152,7 +171,7 @@ def main() -> None:
     d = Path(a.directory)
     name = (lambda arm: "S" + arm) if a.standin else (lambda arm: arm)
     data = {arm: load(d, name(arm)) for arm in cf.ARMS}
-    by = {arm: {m: [r for r in rs if r["method"] == m] for m in cf.METHODS}
+    by = {arm: {m: [r for r in rs if r["method"] == m] for m in cf.ALL_METHODS}
           for arm, rs in data.items()}
     label = "stand-in rehearsal" if a.standin else "confirmatory study"
     allrows = [r for rs in data.values() for r in rs]
@@ -164,12 +183,15 @@ def main() -> None:
 
     v1, classes = investigation_one(by, "no_claim")
     w1, classes_m = investigation_one(by, "claim")
+    v1b, classes_b = investigation_one_b(by, "no_claim")
+    w1b, classes_bm = investigation_one_b(by, "claim")
     v2a, v2b, arms = investigation_two(by, "no_claim")
     w2a, w2b, arms_m = investigation_two(by, "claim")
     print("## Decisions\n")
     print("| Decision | failures as no claim | failures as misses | verdict |")
     print("|---|---|---|---|")
-    for lab, x, y in (("Investigation I", v1, w1), ("Investigation II-a", v2a, w2a),
+    for lab, x, y in (("Investigation I", v1, w1), ("Investigation I-b, method 12", v1b, w1b),
+                      ("Investigation II-a", v2a, w2a),
                       ("Investigation II-b", v2b, w2b)):
         print(f"| {lab} | {x} | {y} | **{_final(x, y)}** |")
 
@@ -177,22 +199,38 @@ def main() -> None:
     print("| Family | low-coverage miss rate at 0.05 | class | class, failures as misses | "
           "adequate-coverage miss rate |")
     print("|---|---|---|---|---|")
-    for arm in ("G2", "G3", "G4"):
+    for arm in INV1_FAMILIES:
         rs = by[arm]["ensemble_independent"]
         ok = [r for r in rs if r["cstar"] < LOW]
         print(f"| {name(arm)} | {fmt(rate(low(rs)))} | {classes[arm]} | {classes_m[arm]} | "
               f"{fmt(rate(ok))} |")
-    lo, hi = draw_clustered_interval(low(by["G3"]["ensemble_independent"]))
-    print(f"\n{name('G3')}, draw-clustered bootstrap interval of the low-coverage miss rate "
-          f"(descriptive): [{lo:.4f}, {hi:.4f}].\n")
+    print()
+    for arm in ("G3", "G6"):
+        lo, hi = draw_clustered_interval(low(by[arm]["ensemble_independent"]))
+        print(f"{name(arm)}, draw-clustered bootstrap interval of the low-coverage miss rate "
+              f"(descriptive): [{lo:.4f}, {hi:.4f}].")
+    print("\n## Investigation I-b: the simulation-calibrated ensemble under low coverage\n")
+    print("| Family | method 12 miss rate | class | class, failures as misses | method 7 on the "
+          "same datasets | power, method 12 | power, method 7 |")
+    print("|---|---|---|---|---|---|---|")
+    for arm in cf.CALIBRATED_ARMS:
+        r12 = low(by[arm][cf.CALIBRATED])
+        keys = {(r["eps"], r["n"], r["replicate"]) for r in r12}
+        r7 = [r for r in by[arm]["ensemble_independent"]
+              if (r["eps"], r["n"], r["replicate"]) in keys]
+        print(f"| {name(arm)} | {fmt(rate(r12))} | {classes_b[arm]} | {classes_bm[arm]} | "
+              f"{fmt(rate(r7))} | {power(r12):.4f} | {power(r7):.4f} |")
+    print()
 
     print("Every retained method, miss rate and power by coverage (delta = 0.05):\n")
     print("| Family | Method | miss rate, low | power, low | miss rate, adequate | "
           "power, adequate |")
     print("|---|---|---|---|---|---|")
     for arm in cf.ARMS:
-        for m in cf.METHODS:
+        for m in cf.ALL_METHODS:
             rs = by[arm][m]
+            if not rs:
+                continue
             cells = []
             for grp in (low(rs), [r for r in rs if r["cstar"] < LOW]):
                 cells += ([f"{rate(grp)[2]:.4f}", f"{power(grp):.4f}"] if grp else ["--", "--"])
@@ -213,7 +251,9 @@ def main() -> None:
     print("| Arm | Method | eps | " + " | ".join(f"n = {n}" for n in cf.N_GRID) + " |")
     print("|---|---|---|" + "---|" * len(cf.N_GRID))
     for arm in cf.ARMS:
-        for m in cf.METHODS:
+        for m in cf.ALL_METHODS:
+            if not by[arm][m]:
+                continue
             for eps in cf.EPS_GRID:
                 cells = []
                 for n in cf.N_GRID:
@@ -223,7 +263,7 @@ def main() -> None:
 
     print("\n## Failures and numerical exactness\n")
     for arm in cf.ARMS:
-        for m in cf.METHODS:
+        for m in cf.ALL_METHODS:
             f = sum(r["failed"] for r in by[arm][m])
             if f:
                 print(f"Failures, {name(arm)}, {m}: {f} of {len(by[arm][m])}.")

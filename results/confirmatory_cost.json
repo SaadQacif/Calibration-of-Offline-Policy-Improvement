@@ -1,80 +1,254 @@
 [
  {
   "family": "G2",
-  "n": 200,
-  "seconds_per_dataset": 0.036,
+  "n": 50,
+  "seconds_per_dataset": 0.547,
   "per_method": {
-   "hcope_eb": 0.0019,
-   "posterior_399": 0.0029,
-   "posterior_1999": 0.0129,
-   "ensemble_shared": 0.0021,
+   "hcope_eb": 0.0024,
+   "posterior": 0.0187,
+   "ensemble_shared": 0.0024,
    "ensemble_independent": 0.0011,
-   "robust_model": 0.0087
+   "robust_model": 0.012,
+   "ensemble_calibrated": 0.5022
+  }
+ },
+ {
+  "family": "G2",
+  "n": 200,
+  "seconds_per_dataset": 0.485,
+  "per_method": {
+   "hcope_eb": 0.0017,
+   "posterior": 0.013,
+   "ensemble_shared": 0.002,
+   "ensemble_independent": 0.001,
+   "robust_model": 0.0087,
+   "ensemble_calibrated": 0.4535
   }
  },
  {
   "family": "G2",
   "n": 1000,
-  "seconds_per_dataset": 0.04,
+  "seconds_per_dataset": 1.14,
+  "per_method": {
+   "hcope_eb": 0.0025,
+   "posterior": 0.0163,
+   "ensemble_shared": 0.0033,
+   "ensemble_independent": 0.0022,
+   "robust_model": 0.0111,
+   "ensemble_calibrated": 1.0915
+  }
+ },
+ {
+  "family": "G2",
+  "n": 5000,
+  "seconds_per_dataset": 4.342,
+  "per_method": {
+   "hcope_eb": 0.0045,
+   "posterior": 0.0202,
+   "ensemble_shared": 0.0094,
+   "ensemble_independent": 0.0086,
+   "robust_model": 0.0155,
+   "ensemble_calibrated": 4.2422
+  }
+ },
+ {
+  "family": "G3",
+  "n": 50,
+  "seconds_per_dataset": 0.942,
+  "per_method": {
+   "hcope_eb": 0.0021,
+   "posterior": 0.2239,
+   "ensemble_shared": 0.0029,
+   "ensemble_independent": 0.0019,
+   "robust_model": 0.0204,
+   "ensemble_calibrated": 0.6815
+  }
+ },
+ {
+  "family": "G3",
+  "n": 200,
+  "seconds_per_dataset": 1.127,
+  "per_method": {
+   "hcope_eb": 0.0019,
+   "posterior": 0.2402,
+   "ensemble_shared": 0.0031,
+   "ensemble_independent": 0.0021,
+   "robust_model": 0.0216,
+   "ensemble_calibrated": 0.8498
+  }
+ },
+ {
+  "family": "G3",
+  "n": 1000,
+  "seconds_per_dataset": 1.567,
+  "per_method": {
+   "hcope_eb": 0.0022,
+   "posterior": 0.2414,
+   "ensemble_shared": 0.0038,
+   "ensemble_independent": 0.0028,
+   "robust_model": 0.0194,
+   "ensemble_calibrated": 1.2844
+  }
+ },
+ {
+  "family": "G3",
+  "n": 5000,
+  "seconds_per_dataset": 5.612,
+  "per_method": {
+   "hcope_eb": 0.0041,
+   "posterior": 0.2597,
+   "ensemble_shared": 0.0101,
+   "ensemble_independent": 0.0084,
+   "robust_model": 0.024,
+   "ensemble_calibrated": 5.2502
+  }
+ },
+ {
+  "family": "G4",
+  "n": 50,
+  "seconds_per_dataset": 0.623,
+  "per_method": {
+   "hcope_eb": 0.0018,
+   "posterior": 0.0779,
+   "ensemble_shared": 0.002,
+   "ensemble_independent": 0.0011,
+   "robust_model": 0.012,
+   "ensemble_calibrated": 0.5204
+  }
+ },
+ {
+  "family": "G4",
+  "n": 200,
+  "seconds_per_dataset": 0.757,
+  "per_method": {
+   "hcope_eb": 0.0019,
+   "posterior": 0.0828,
+   "ensemble_shared": 0.0024,
+   "ensemble_independent": 0.0015,
+   "robust_model": 0.0137,
+   "ensemble_calibrated": 0.647
+  }
+ },
+ {
+  "family": "G4",
+  "n": 1000,
+  "seconds_per_dataset": 1.225,
+  "per_method": {
+   "hcope_eb": 0.0022,
+   "posterior": 0.0743,
+   "ensemble_shared": 0.0031,
+   "ensemble_independent": 0.0023,
+   "robust_model": 0.0126,
+   "ensemble_calibrated": 1.1194
+  }
+ },
+ {
+  "family": "G4",
+  "n": 5000,
+  "seconds_per_dataset": 4.491,
+  "per_method": {
+   "hcope_eb": 0.0036,
+   "posterior": 0.0816,
+   "ensemble_shared": 0.0081,
+   "ensemble_independent": 0.0073,
+   "robust_model": 0.0152,
+   "ensemble_calibrated": 4.333
+  }
+ },
+ {
+  "family": "G5",
+  "n": 50,
+  "seconds_per_dataset": 1.544,
+  "per_method": {
+   "hcope_eb": 0.0018,
+   "posterior": 1.4461,
+   "ensemble_shared": 0.0059,
+   "ensemble_independent": 0.005,
+   "robust_model": 0.0751
+  }
+ },
+ {
+  "family": "G5",
+  "n": 200,
+  "seconds_per_dataset": 1.806,
   "per_method": {
    "hcope_eb": 0.002,
-   "posterior_399": 0.0032,
-   "posterior_1999": 0.0125,
-   "ensemble_shared": 0.0027,
-   "ensemble_independent": 0.0018,
-   "robust_model": 0.009
+   "posterior": 1.6919,
+   "ensemble_shared": 0.0071,
+   "ensemble_independent": 0.0058,
+   "robust_model": 0.0858
   }
  },
  {
-  "family": "G3",
-  "n": 200,
-  "seconds_per_dataset": 0.263,
-  "per_method": {
-   "hcope_eb": 0.0016,
-   "posterior_399": 0.0381,
-   "posterior_1999": 0.1949,
-   "ensemble_shared": 0.0025,
-   "ensemble_independent": 0.0016,
-   "robust_model": 0.0162
-  }
- },
- {
-  "family": "G3",
+  "family": "G5",
   "n": 1000,
-  "seconds_per_dataset": 0.291,
+  "seconds_per_dataset": 1.769,
   "per_method": {
-   "hcope_eb": 0.0019,
-   "posterior_399": 0.0423,
-   "posterior_1999": 0.2119,
-   "ensemble_shared": 0.0035,
-   "ensemble_independent": 0.0025,
-   "robust_model": 0.017
+   "hcope_eb": 0.0028,
+   "posterior": 1.6406,
+   "ensemble_shared": 0.009,
+   "ensemble_independent": 0.0074,
+   "robust_model": 0.086
   }
  },
  {
-  "family": "G4",
+  "family": "G5",
+  "n": 5000,
+  "seconds_per_dataset": 1.575,
+  "per_method": {
+   "hcope_eb": 0.0036,
+   "posterior": 1.4095,
+   "ensemble_shared": 0.0123,
+   "ensemble_independent": 0.0113,
+   "robust_model": 0.0741
+  }
+ },
+ {
+  "family": "G6",
+  "n": 50,
+  "seconds_per_dataset": 1.486,
+  "per_method": {
+   "hcope_eb": 0.0031,
+   "posterior": 1.3705,
+   "ensemble_shared": 0.0094,
+   "ensemble_independent": 0.0062,
+   "robust_model": 0.0809
+  }
+ },
+ {
+  "family": "G6",
   "n": 200,
-  "seconds_per_dataset": 0.112,
+  "seconds_per_dataset": 1.124,
   "per_method": {
-   "hcope_eb": 0.0016,
-   "posterior_399": 0.0128,
-   "posterior_1999": 0.0759,
-   "ensemble_shared": 0.002,
-   "ensemble_independent": 0.0012,
-   "robust_model": 0.0109
+   "hcope_eb": 0.0022,
+   "posterior": 1.0446,
+   "ensemble_shared": 0.0052,
+   "ensemble_independent": 0.0044,
+   "robust_model": 0.0565
   }
  },
  {
-  "family": "G4",
+  "family": "G6",
   "n": 1000,
-  "seconds_per_dataset": 0.112,
+  "seconds_per_dataset": 1.009,
   "per_method": {
-   "hcope_eb": 0.0019,
-   "posterior_399": 0.0132,
-   "posterior_1999": 0.0701,
-   "ensemble_shared": 0.003,
-   "ensemble_independent": 0.0021,
-   "robust_model": 0.0112
+   "hcope_eb": 0.0022,
+   "posterior": 0.9295,
+   "ensemble_shared": 0.0052,
+   "ensemble_independent": 0.0045,
+   "robust_model": 0.0519
+  }
+ },
+ {
+  "family": "G6",
+  "n": 5000,
+  "seconds_per_dataset": 1.108,
+  "per_method": {
+   "hcope_eb": 0.0038,
+   "posterior": 0.9627,
+   "ensemble_shared": 0.0118,
+   "ensemble_independent": 0.0101,
+   "robust_model": 0.0587
   }
  }
 ]

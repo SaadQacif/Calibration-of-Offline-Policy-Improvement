@@ -16,7 +16,9 @@ from scipy import stats
 
 ALPHA = 0.05
 TAU = 0.10
-LOW_SETS = {"G2": 16000, "G3": 3600, "G4": 5964}  # low-coverage datasets (exact C*, method-free)
+# low-coverage datasets (exact C*, method-free, scripts/heldout_coverage.py)
+LOW_SETS = {"G2": 16000, "G3": 3600, "G4": 5964, "G5": 24000, "G6": 17920}
+CAL_SETS = {k: LOW_SETS[k] for k in ("G2", "G3", "G4")}  # where method 12 runs
 MATCHED_N = 24000
 DELTA, ETA = 0.05, 0.01
 
@@ -39,27 +41,35 @@ def family_class_probs(n: int, p: float) -> tuple[float, float]:
     return float(pmf[lo > TAU].sum()), float(pmf[hi < TAU].sum())
 
 
-def investigation_one(p: float) -> tuple[float, float]:
-    """Pr(supported: at least 2 of 3 above), Pr(rejected: at least 2 of 3 below)."""
-    probs = [family_class_probs(n, p) for n in LOW_SETS.values()]
-    sup = rej = 0.0
-    for mask in range(8):
-        pa = pb = 1.0
-        k_above = k_below = 0
-        for i, (a, b) in enumerate(probs):
-            if mask >> i & 1:
-                pa *= a
-                pb *= b
-                k_above += 1
-                k_below += 1
-            else:
-                pa *= 1 - a
-                pb *= 1 - b
-        if k_above >= 2:
-            sup += pa
-        if k_below >= 2:
-            rej += pb
+def majority(sets: dict[str, int], p: float) -> tuple[float, float]:
+    """Pr(at least a majority of families above), Pr(at least a majority below), all families
+    at true rate p and independent; a majority is more than half of the families."""
+    probs = [family_class_probs(n, p) for n in sets.values()]
+    need = len(probs) // 2 + 1
+    # distribution of (number above, number below) by dynamic programming over families
+    dist = {(0, 0): 1.0}
+    for a, b in probs:
+        new: dict[tuple[int, int], float] = {}
+        for (i, j), q in dist.items():
+            for key, w in (((i + 1, j), a), ((i, j + 1), b), ((i, j), 1 - a - b)):
+                new[key] = new.get(key, 0.0) + q * w
+        dist = new
+    sup = sum(q for (i, _), q in dist.items() if i >= need)
+    rej = sum(q for (_, j), q in dist.items() if j >= need)
     return sup, rej
+
+
+def investigation_one(p: float) -> tuple[float, float]:
+    """Investigation I on its five families: supported if at least 3 are above, rejected if at
+    least 3 are below."""
+    return majority(LOW_SETS, p)
+
+
+def calibrated(p: float) -> tuple[float, float]:
+    """Method 12 on the low-coverage sets of G2, G3 and G4: (Pr(supported: at least 2 below),
+    Pr(rejected: at least 2 above))."""
+    above, below = majority(CAL_SETS, p)
+    return below, above
 
 
 def matched(p: float) -> tuple[float, float]:
@@ -79,13 +89,17 @@ def misspecified(p: float) -> tuple[float, float]:
 
 
 def main() -> None:
-    print("Investigation I, all three families at the same true miss rate")
-    print("| True BMR | " + " | ".join(f"{p:.2f}" for p in (0.05, 0.08, 0.09, 0.10, 0.11, 0.12,
-                                                             0.13)) + " |")
-    rows = [investigation_one(p) for p in (0.05, 0.08, 0.09, 0.10, 0.11, 0.12, 0.13)]
-    print("| Pr(supported) | " + " | ".join(fmt(s) for s, _ in rows) + " |")
-    print("| Pr(rejected) | " + " | ".join(fmt(r) for _, r in rows) + " |")
-    print("\nOne family alone, Pr(above) and Pr(below)")
+    grid = (0.05, 0.08, 0.09, 0.10, 0.11, 0.12, 0.13)
+    for title, fn in (("Investigation I, all five families at the same true miss rate",
+                       investigation_one),
+                      ("Method 12 (secondary decision), G2, G3 and G4 at the same true miss rate",
+                       calibrated)):
+        print(title)
+        print("| True BMR | " + " | ".join(f"{p:.2f}" for p in grid) + " |")
+        rows = [fn(p) for p in grid]
+        print("| Pr(supported) | " + " | ".join(fmt(s) for s, _ in rows) + " |")
+        print("| Pr(rejected) | " + " | ".join(fmt(r) for _, r in rows) + " |\n")
+    print("One family alone, Pr(above) and Pr(below)")
     for name, n in LOW_SETS.items():
         vals = [family_class_probs(n, p) for p in (0.08, 0.09, 0.10, 0.11, 0.12)]
         half = (cp(np.array([round(0.1 * n)]), n)[1] - cp(np.array([round(0.1 * n)]), n)[0])[0] / 2

@@ -87,6 +87,12 @@ MUTANTS = [
      "        if True:", "a live writer's lock taken over"),
     ("confirmatory.py", "draw = replicate // (R // DRAWS)", "draw = replicate % DRAWS",
      "G3 draws not those of the coverage table"),
+    ("confirmatory.py", "if _base(arm) in CALIBRATED_ARMS and cstar >= LOW_COVERAGE:",
+     "if _base(arm) in CALIBRATED_ARMS and cstar > LOW_COVERAGE:",
+     "method 12 skips datasets at the coverage threshold"),
+    ("confirmatory.py", "if _base(arm) in CALIBRATED_ARMS and cstar >= LOW_COVERAGE:",
+     "if _base(arm)[:2] in (\"G2\", \"G3\", \"G4\") and cstar >= LOW_COVERAGE:",
+     "method 12 also run on the misspecified arms"),
 ]
 
 

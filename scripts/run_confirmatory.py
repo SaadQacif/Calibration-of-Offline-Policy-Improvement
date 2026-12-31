@@ -1,4 +1,4 @@
-"""Run the confirmatory study (PREREGISTRATION.md v1.0, §8): all 30 parts, resumably.
+"""Run the confirmatory study (PREREGISTRATION.md v1.0, §8): all 42 parts, resumably.
 
 The runner refuses every held-out arm unless the preregistration-v1.0 tag exists and the protocol
 is unchanged since it. Parts already finished, with markers that match, are skipped.
@@ -21,7 +21,8 @@ def main() -> None:
     for arm in cf.ARMS:
         for i in range(len(cf.EPS_GRID)):
             cf.run_part(arm, i, out, workers=workers)
-    print(f"all 30 parts complete, {(time.time() - t0) / 3600:.2f} h of wall time")
+    parts = len(cf.ARMS) * len(cf.EPS_GRID)
+    print(f"all {parts} parts complete, {(time.time() - t0) / 3600:.2f} h of wall time")
 
 
 if __name__ == "__main__":

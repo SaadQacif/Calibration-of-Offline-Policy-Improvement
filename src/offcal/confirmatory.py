@@ -1,15 +1,17 @@
 """The confirmatory study (PREREGISTRATION.md v1.0; docs/SCOPE_REFINEMENT.md).
 
-Five arms are run: river swim (G2), sparse random MDPs (G3), Dirichlet MDPs drawn from the
-posterior's prior (G4) and two arms of G4 whose true transitions are drawn with concentration 0.1
-and 10 (G4c0.1, G4c10). Each arm has the grid of six values of eps and four values of n with
-R = 1,000 datasets per cell, and every retained method runs on every dataset.
+Seven arms are run: river swim (G2), sparse random MDPs (G3), Dirichlet MDPs drawn from the
+posterior's prior (G4), two arms of G4 whose true transitions are drawn with concentration 0.1
+and 10 (G4c0.1, G4c10), a two-room gridworld (G5) and larger sparse MDPs (G6). Each arm has the
+grid of six values of eps and four values of n with R = 1,000 datasets per cell. The five
+retained methods run on every dataset, and the simulation-calibrated ensemble (method 12) on the
+low-coverage datasets of G2, G3 and G4.
 
 The held-out arms are served only when the preregistration is frozen: a git tag named
-``FREEZE_TAG`` must exist, and the protocol and this module must be unchanged since it
-(`heldout_allowed`). Until then the same pipeline runs on stand-ins (SG2, SG3, SG4, SG4c0.1,
-SG4c10), random MDPs of the same sizes and laws drawn from a seed stream that no family uses, so
-that every step can be checked without touching a held-out family.
+``FREEZE_TAG`` must exist, and the protocol, this module and the report script must be unchanged
+since it (`heldout_allowed`). Until then the same pipeline runs on stand-ins (SG2 to SG6), random
+MDPs of the same sizes and laws drawn from a seed stream that no family uses, so that every step
+can be checked without touching a held-out family.
 
 Results are written part by part (one arm and one eps per part), each dataset's rows in one
 write, under a lock that keeps two writers from sharing a file. A finished part gets a marker
@@ -40,29 +42,36 @@ from .coverage import behaviour_policy, optimal_policy, reference_policy
 from .data import dataset_rng, sample_trajectories, transition_counts
 from .exact import concentrability, occupancy, policy_value, value_range
 from .families import random_sparse
-from .heldout import G3_STREAM, g2, g4, g4_reference_policy
+from .heldout import G3_STREAM, g2, g4, g4_reference_policy, g5, g6
 from .mdp import FiniteMDP
 
 FREEZE_TAG = "preregistration-v1.0"
 EPS_GRID = (0.0, 0.25, 0.5, 0.75, 0.9, 1.0)
 N_GRID = (50, 200, 1000, 5000)
 R = 1000
-DRAWS = 50  # MDP draws per cell for G3, 20 datasets per draw
+DRAWS = 50  # MDP draws per cell for G3 and G6, 20 datasets per draw
 DELTAS = (0.01, 0.05, 0.10, 0.20)
 TIME_LIMIT = 60.0  # seconds per method and dataset
 DATA_ROOT, METHOD_ROOT = 20261230, 20261231  # seed roots of the confirmatory study
 STANDIN_STREAM = 98  # used by no family
-ARMS = ("G2", "G3", "G4", "G4c0.1", "G4c10")
+ARMS = ("G2", "G3", "G4", "G4c0.1", "G4c10", "G5", "G6")
 STANDINS = tuple("S" + a for a in ARMS)
 FAMILY_IDS = {a: 12 + i for i, a in enumerate(ARMS)} | {s: 92 + i for i, s in enumerate(STANDINS)}
 METHODS = ("hcope_eb", "posterior", "ensemble_shared", "ensemble_independent", "robust_model")
+CALIBRATED = "ensemble_calibrated"  # method 12, on low-coverage datasets of CALIBRATED_ARMS only
+ALL_METHODS = (*METHODS, CALIBRATED)
+CALIBRATED_ARMS = ("G2", "G3", "G4")
+LOW_COVERAGE = 10.0  # C* at or above which a dataset has low coverage
 POSTERIOR_DRAWS = 1999
+CALIBRATION_SIMULATIONS = 100
 
 CONFIG = {
     "freeze_tag": FREEZE_TAG, "eps_grid": EPS_GRID, "n_grid": N_GRID, "replicates": R,
     "g3_draws": DRAWS, "deltas": DELTAS, "time_limit": TIME_LIMIT, "data_root": DATA_ROOT,
     "method_root": METHOD_ROOT, "arms": ARMS, "family_ids": FAMILY_IDS, "methods": METHODS,
     "posterior_draws": POSTERIOR_DRAWS, "g4_draw": "1000 * (4 * eps_index + n_index) + replicate",
+    "calibrated_method": CALIBRATED, "calibrated_arms": CALIBRATED_ARMS,
+    "low_coverage": LOW_COVERAGE, "calibration_simulations": CALIBRATION_SIMULATIONS,
 }
 
 
@@ -73,17 +82,33 @@ def config_sha256() -> str:
 def methods() -> list:
     """The retained methods, in the order that fixes their random streams."""
     from .certifiers import DirichletPosterior, EnsembleLCB, HCOPEBernstein, RobustModelBound
+    from .constructive import SimulationCalibratedEnsemble
 
     ms: list = [HCOPEBernstein(), DirichletPosterior(n_samples=POSTERIOR_DRAWS),
-          EnsembleLCB(shared_target=True), EnsembleLCB(shared_target=False), RobustModelBound()]
-    assert tuple(m.name for m in ms) == METHODS
+                EnsembleLCB(shared_target=True), EnsembleLCB(shared_target=False),
+                RobustModelBound(), SimulationCalibratedEnsemble(n_sim=CALIBRATION_SIMULATIONS)]
+    assert tuple(m.name for m in ms) == ALL_METHODS
     return ms
 
 
-def eligible(arm: str, method: str) -> bool:
-    """Per-method eligibility: every retained method is a Track A bound that needs only the
-    tabular problem, so all are eligible on every arm; a name outside the list is not."""
-    return method in METHODS and (arm in ARMS or arm in STANDINS)
+def _base(arm: str) -> str:
+    return arm[1:] if arm in STANDINS else arm
+
+
+def expected_methods(arm: str, cstar: float) -> tuple[str, ...]:
+    """The methods that run on a dataset: the five retained methods on every arm, and method 12
+    as well on the low-coverage datasets of G2, G3 and G4 (and their stand-ins). Coverage is
+    exact and method-free, so this choice never depends on any method's output."""
+    if arm not in ARMS and arm not in STANDINS:
+        raise ValueError(f"unknown arm {arm!r}")
+    if _base(arm) in CALIBRATED_ARMS and cstar >= LOW_COVERAGE:
+        return ALL_METHODS
+    return METHODS
+
+
+def eligible(arm: str, method: str, cstar: float = 0.0) -> bool:
+    """Whether ``method`` runs on a dataset of ``arm`` with coverage ``cstar``."""
+    return method in expected_methods(arm, cstar)
 
 
 # --- the arms -----------------------------------------------------------------------------------
@@ -131,7 +156,7 @@ class Environment:
 @cache
 def _environment(arm: str, draw: int) -> Environment:
     standin = arm in STANDINS
-    base = arm[1:] if standin else arm
+    base = _base(arm)
     if not standin and not heldout_allowed():
         raise PermissionError(f"held-out arm {arm!r} is served only after the {FREEZE_TAG} tag, "
                               "with the protocol unchanged since it")
@@ -147,6 +172,13 @@ def _environment(arm: str, draw: int) -> Environment:
         s = stream if standin else None
         mdp = g4(draw, _alpha(arm)) if s is None else g4(draw, _alpha(arm), stream=s)
         pi_ref = g4_reference_policy(draw) if s is None else g4_reference_policy(draw, stream=s)
+    elif base == "G5":
+        mdp = random_sparse(draw, 64, 4, 4, stream=stream, name="SG5") if standin else g5()
+        pi_ref = reference_policy(mdp)[0]
+    elif base == "G6":
+        mdp = (random_sparse(draw, 50, 5, 2, "uniform11", stream, name=f"SG6[{draw}]")
+               if standin else g6(draw))
+        pi_ref = reference_policy(mdp)[0]
     else:
         raise ValueError(f"unknown arm {arm!r}")
     lo, hi = value_range(mdp)
@@ -154,10 +186,10 @@ def _environment(arm: str, draw: int) -> Environment:
 
 
 def environment(arm: str, eps_index: int, n_index: int, replicate: int) -> Environment:
-    base = arm[1:] if arm in STANDINS else arm
-    if base == "G2":
+    base = _base(arm)
+    if base in ("G2", "G5"):
         draw = 0
-    elif base == "G3":
+    elif base in ("G3", "G6"):
         draw = replicate // (R // DRAWS)
     else:
         draw = g4_draw(eps_index, n_index, replicate)
@@ -168,8 +200,8 @@ def environment(arm: str, eps_index: int, n_index: int, replicate: int) -> Envir
 
 def run_dataset(arm: str, eps_index: int, n_index: int, replicate: int,
                 method_list: list | None = None) -> list[dict]:
-    """Every retained method on one dataset; one row per method, with the exact truth."""
-    ms = methods() if method_list is None else method_list
+    """Every method that runs on this dataset (`expected_methods`), one row each, with the
+    exact truth. ``method_list`` replaces the methods, for tests; each must be eligible."""
     env = environment(arm, eps_index, n_index, replicate)
     mdp, eps, n = env.mdp, EPS_GRID[eps_index], N_GRID[n_index]
     pi_b = behaviour_policy(env.pi_ref, mdp, eps)
@@ -181,16 +213,22 @@ def run_dataset(arm: str, eps_index: int, n_index: int, replicate: int,
     pi_c = candidate_policy(problem, cand)
     d_b, d_c = occupancy(mdp, pi_b), occupancy(mdp, pi_c)
     tried = transition_counts(cert, mdp.n_states, mdp.n_actions).sum(axis=2) > 0
+    cstar = float(concentrability(occupancy(mdp, env.pi_star), d_b))
     base = {"family": arm, "draw": env.draw, "eps": eps, "n": n, "replicate": replicate,
-            "cstar": concentrability(occupancy(mdp, env.pi_star), d_b),
+            "cstar": cstar,
             "c_candidate": concentrability(d_c, d_b),
             "delta_true": policy_value(mdp, pi_c) - policy_value(mdp, pi_b),
             "value_range": env.value_hi - env.value_lo,
             "cert_misses_support": bool(np.any((d_c > 0) & ~tried))}
     deltas = np.asarray(DELTAS)
+    if method_list is None:
+        want = expected_methods(arm, cstar)
+        ms = [(k, m) for k, m in enumerate(methods()) if m.name in want]
+    else:
+        ms = list(enumerate(method_list))
     rows = []
-    for k, method in enumerate(ms):
-        if not eligible(arm, method.name):
+    for k, method in ms:
+        if not eligible(arm, method.name, cstar):
             raise ValueError(f"method {method.name!r} is not eligible on {arm!r}")
         rng = dataset_rng(METHOD_ROOT, fid, eps_index, n_index, replicate, k)
         t0 = time.perf_counter()
@@ -217,9 +255,12 @@ def validate_rows(arm: str, eps_index: int, rows: list[dict]) -> None:
     """Reject rows that cannot come from a correct run of this part."""
     if not rows:
         raise ValueError("no rows")
+    if len({r["cstar"] for r in rows}) != 1:
+        raise ValueError("rows of one dataset carry different coverage")
+    want = expected_methods(arm, rows[0]["cstar"])
     names = [r["method"] for r in rows]
-    if sorted(names) != sorted(METHODS) or len(set(names)) != len(names):
-        raise ValueError(f"methods {names} are not exactly {METHODS}")
+    if sorted(names) != sorted(want) or len(set(names)) != len(names):
+        raise ValueError(f"methods {names} are not exactly {want}")
     keys = {(r["family"], r["eps"], r["n"], r["replicate"]) for r in rows}
     if len(keys) != 1:
         raise ValueError("rows of one dataset carry different keys")
@@ -264,16 +305,18 @@ def written(path: Path) -> set[tuple[str, str]]:
         raise ValueError(f"{path}: header differs from the expected fields")
     rows = list(csv.DictReader(io.StringIO("".join(lines))))
     groups: dict[tuple[str, str], list[str]] = {}
+    want: dict[tuple[str, str], tuple[str, ...]] = {}
     order: list[tuple[str, str]] = []
     for r in rows:
         k = _key(r)
         if k not in groups:
             order.append(k)
+            want[k] = expected_methods(r["family"], float(r["cstar"]))
         groups.setdefault(k, []).append(r["method"])
     complete = set()
     for i, k in enumerate(order):
         ms = groups[k]
-        if sorted(ms) == sorted(METHODS) and len(set(ms)) == len(ms):
+        if sorted(ms) == sorted(want[k]) and len(set(ms)) == len(ms):
             complete.add(k)
         elif i != len(order) - 1:
             raise ValueError(f"{path}: dataset {k} is incomplete or duplicated inside the file")

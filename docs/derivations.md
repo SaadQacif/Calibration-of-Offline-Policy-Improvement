@@ -561,7 +561,7 @@ law. An equivalence test around 0.05 is therefore the right test for the matched
 rate measurably below 0.05 is as much a departure from Proposition 2 as one above it.
 
 **Heterogeneous trials.** Within a family the datasets are independent, but their miss
-probabilities differ between cells and, in G3, between MDP draws. Let $`S`$ be the number of
+probabilities differ between cells and, in G3 and G6, between MDP draws. Let $`S`$ be the number of
 misses among $`N`$ datasets with miss probabilities $`p_1, \dots, p_N`$ and mean
 $`\bar p`$. Hoeffding (1956, Theorem 4) shows that $`\Pr(S \ge c)`$ is at most its value for
 $`\mathrm{Bin}(N, \bar p)`$ when $`c \ge N \bar p + 1`$ and at least it when $`c \le N \bar p`$,
@@ -576,16 +576,17 @@ probability of the family's datasets, which is the quantity the decision concern
 `tests/test_confirmatory_theory.py::test_heterogeneous_trials_err_no_more_than_the_binomial`
 checks this by exact computation of the Poisson-binomial law.
 
-**What the population is.** For G2, a fixed MDP, the miss rate is over datasets. For G3 the 50
-MDP draws are fixed by their seeds, so its miss rate is over datasets given those 50 MDPs, and
-the claim is about the family as fixed here; a draw-clustered bootstrap interval is reported
+**What the population is.** For G2 and G5, fixed MDPs, the miss rate is over datasets. For G3 and
+G6 the 50 MDP draws are fixed by their seeds, so the miss rate is over datasets given those 50
+MDPs, and the claim is about each family as fixed here; a draw-clustered bootstrap interval is reported
 beside it and decides nothing. For G4 and its two misspecified arms every dataset has its own MDP,
 so the rate is over MDPs and datasets together, which is the quantity Propositions 2 and 5
 concern.
 
-**Multiplicity.** Investigation I takes three family classifications, each with one-sided error
-at most 0.025 at the tolerance, and decides by a two-of-three rule, so its probability of a wrong
-verdict at the tolerance is the 0.002 computed exactly in `results/confirmatory_oc.md`.
+**Multiplicity.** Investigation I takes five family classifications, each with one-sided error
+at most 0.025 at the tolerance, and decides by a majority rule, so its probability of a wrong
+verdict at the tolerance is below 0.0005; its secondary decision I-b, on method 12, takes three and
+decides by two of three, which gives 0.002 (`results/confirmatory_oc.md`).
 Investigation II has two parts with separate verdicts, II-a (one equivalence test) and II-b (two
 one-sided tests, rejected if either fails), so II-b's probability of a wrong rejection, when both
 arms lie at 0.10, is at most 0.05. No other comparison decides anything, and every other interval
@@ -610,6 +611,8 @@ impossibility.
 | Proposition 3 and Corollary 3, selection on the same data | the candidate split | `benchmark.candidate_policy` | `test_selection.py` (three tests) |
 | Candidate tie rule | the candidate | `benchmark._eligible`, `benchmark.candidate_policy` | `test_benchmark.py::test_candidate_keeps_to_tried_actions_when_their_value_equals_the_floor` |
 | Proposition 4 and Corollary 4, ensemble miss rate | Investigation I, the shared-target comparator | `certifiers.EnsembleLCB` | `test_theory.py::test_bootstrap_ensemble_of_independent_replicates_by_simulation`, `test_theory.py::test_formula_predicts_the_ensemble_method_on_a_small_problem`, `test_certifiers.py::test_shared_targets_shrink_the_ensemble_spread` |
+| Simulation calibration of the ensemble (no guarantee; calibrated in the fitted model) | Investigation I-b | `constructive.SimulationCalibratedEnsemble`, `constructive.calibrated_levels` | `test_constructive.py::test_calibrated_levels_pick_the_largest_qualifying_level`, `test_constructive.py::test_method_12_makes_no_claim_when_no_level_is_calibrated`, `test_constructive.py::test_method_12_simulation_is_calibrated_when_the_model_is_the_truth` |
+| Method 12 runs exactly on the low-coverage datasets of G2 to G4 | Investigation I-b | `confirmatory.expected_methods` | `test_confirmatory.py::test_method_12_runs_exactly_on_low_coverage_datasets_of_g2_to_g4` |
 | Proposition 5, misspecified prior | Investigation II-b | `certifiers.DirichletPosterior` on `G4c0.1` and `G4c10` | `test_theory.py::test_misspecified_prior_bound_holds_by_simulation` |
 | Proposition 6, no ties | the equivalence test of II-a | Section 6 | `test_confirmatory_theory.py::test_posterior_draws_of_the_improvement_have_no_ties` |
 | Empirical-Bernstein bound (Maurer and Pontil, 2009) | method 2 | `certifiers.HCOPEBernstein` | `test_certifiers.py::test_maurer_pontil_is_valid_on_bernoulli_data`, `test_anchors.py::test_theorem1_with_c_at_the_range_is_maurer_pontil`, `test_anchors.py::test_bernstein_bound_uses_only_the_data_not_used_to_choose_c` |
