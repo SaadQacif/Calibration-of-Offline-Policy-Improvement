@@ -15,7 +15,7 @@ GPU, where the batched value evaluation runs on the GPU and every random draw st
 the same seeds; every bound agreed with the recorded one to within $`3 \times 10^{-13}`$ of the
 value range, and no certification or miss changed. No method failed on any dataset.
 
-## What L1 tests
+## Scope of the linear family
 
 In L1 a transition is a mixture, $`P(\cdot \mid s, a) = \sum_{k=1}^{6} \phi_k(s, a)\, \mu_k`$, of
 six sparse next-state distributions over 60 states, and the reward is linear in the same features.
@@ -45,7 +45,7 @@ and the bound-miss rate is again the measure that separates the methods.
 
 A cell counts as above 0.05 when the lower end of its Wilson interval is above 0.05.
 
-## The method that uses the features is calibrated
+## Calibration of the feature-based method
 
 Method 13 is the only method whose miss rate follows the nominal level. Pooled over the family its
 miss rate is 0.011, 0.052, 0.100 and 0.198 at $`\delta`$ = 0.01, 0.05, 0.1 and 0.2, and at
@@ -129,7 +129,7 @@ candidate, and it is never worse than the behaviour policy. In L1 every pair lea
 next states through the mixture, so the pairs the data cover poorly are not the ones that lead to
 the reward.
 
-## What this adds to the study
+## Contribution of the linear benchmark family
 
 L1 separates two sources of miscalibration that F1 to F3 did not. The model-based methods still
 miss more where the data leave pairs unseen, but on L1 they also miss more as the data grow, with

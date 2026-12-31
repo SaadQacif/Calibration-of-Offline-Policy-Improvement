@@ -486,7 +486,7 @@ concentration 10 is the one at risk of failing the $`2\delta`$ threshold and the
 concentration 0.1 is not; G4 differs from this small MDP in size, density and horizon, so the
 direction is predicted and the size is not.
 
-## 5. What each method guarantees, and how exact the truth is
+## 5. Certification guarantees and reference-value exactness
 
 The methods make different kinds of claim, and a miss rate above $`\delta`$ means something
 different for each. The table names the claim each method's source makes; the study measures, for
@@ -525,7 +525,7 @@ $`10^{-12}`$ of the value range of the truth and two lie within $`10^{-9}`$; the
 $`1.7 \times 10^{-10}`$, a thousand times the largest rounding difference observed. No recorded miss
 can therefore be an artefact of rounding.
 
-## 6. Facts the confirmatory decision rules rely on
+## 6. Statistical foundations of the confirmatory decision rules
 
 This section states the results that the confirmatory protocol (preregistration v1.0) uses beyond
 Sections 1 to 5, with their conditions.
@@ -599,7 +599,7 @@ of method 1 is exact only for Gaussian paired differences. A probability printed
 "< 0.0005" in an operating-characteristic table is a rounded positive number, not an
 impossibility.
 
-## 7. From proposition to code to test
+## 7. Traceability from propositions to implementation and tests
 
 | Statement | Where it is used | Implementation | Test |
 |---|---|---|---|

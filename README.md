@@ -20,7 +20,7 @@ and sample size.
 > method has been run on a held-out family, and every result in this repository is exploratory
 > until the confirmatory run is made under the frozen protocol.
 
-## Results so far (development families, exploratory)
+## Preliminary empirical results (development families, exploratory)
 
 On 72,000 datasets from three development families, at $`\delta = 0.05`$: the two HCOPE variants,
 the weighted-importance bootstrap and a robust-model bound kept their miss rates below 0.05 but
@@ -36,7 +36,7 @@ level and sample size, and the posterior bound missed in 11.2% of datasets.
 
 ![Calibration curves](docs/figures/calibration.svg)
 
-## What is here
+## Repository organization
 
 | Path | Contents |
 |---|---|
@@ -72,7 +72,7 @@ Raw results are not committed. `results/MANIFEST.sha256` holds canonical digests
 (timings dropped, nine significant digits), so a regenerated run can be checked against the one
 reported here.
 
-## Ground rules for this repository
+## Experimental protocol and reporting standards
 
 Every number the study reports about a policy's value is computed exactly, by linear algebra or
 backward induction, and never estimated. No certification method is run on a held-out MDP family

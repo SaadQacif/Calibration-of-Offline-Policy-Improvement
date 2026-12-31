@@ -52,7 +52,7 @@ while the method assumes 1, as controlled robustness checks. The matched arm ave
 joint law of prior and data, as the theorem does, and is never conditioned on a coverage event
 that depends on the unknown kernel.
 
-## What was retained, and what became an extension
+## Retained components and extensions
 
 The three retained families are those whose questions the two investigations need, and whose cost
 allows the full design of the original plan for them: every value of $`\varepsilon`$, every sample
@@ -70,7 +70,7 @@ results are reported in `docs/extensions.md` as exploratory. The continuous-cont
 and the linear family L1 remain extensions in the same sense. None of these is presented as a
 result of the confirmatory study.
 
-## Why the design is what it is
+## Statistical design rationale
 
 Three considerations decided the allocation. First, each investigation needs a sample large enough
 that its decision rule rarely errs. With Clopper-Pearson intervals, the per-family low-coverage

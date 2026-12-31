@@ -40,7 +40,7 @@ false-improvement rate is therefore zero on F1 and F3 for every method and at mo
 (HCOPE with the $`t`$ interval), which is why the bound-miss rate is the primary metric
 (preregistration, change log v0.6).
 
-## What the results show
+## Empirical findings
 
 **Concentration and importance-sampling bounds.** Both HCOPE variants, the weighted-importance
 bootstrap and the robust-model bound kept their pooled miss rates below 0.05 in every family. At a
@@ -216,10 +216,11 @@ Bound-miss rate at $`\delta = 0.05`$ in every cell, with $`C^*`$ the exact cover
 
 </details>
 
-## What this changes
+## Implications for the confirmatory study
 
 Nothing in the preregistered decision rules. The development study shows that the low-coverage
 cells of H1 are where the bootstrap methods' miss rates rise, as H1 expects; that the posterior
 bound is conservative on MDPs it was not designed for, except in one cell; and that the ensemble
 formula of Proposition 4 should be read as a statement about direction and about a floor, not as a
-cell-level prediction. The held-out run will test H1 to H3 on families that no method has seen.
+cell-level prediction. The confirmatory study (preregistration v1.0) tests the corresponding
+questions on held-out families that no method has seen.
