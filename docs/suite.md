@@ -27,6 +27,13 @@ valid. An error, a NaN, a bound of $`+\infty`$ or more than 60 seconds on one da
 failure, which the primary analysis treats as no claim and the sensitivity analysis as a
 certification that misses (preregistration §8).
 
+The bounds must come back as one number per requested level, in the order of `deltas`; output of
+any other shape or type is recorded as a failure of that dataset, and the evaluation goes on. A
+valid family of lower bounds should also be nested, the bound at a smaller $`\delta`$ never above
+the bound at a larger one. The suite does not count a violation as a failure, because the
+preregistration does not, but it marks every row with `nested` and the report counts the rows that
+are not, since a violation usually means that each level was computed from independent randomness.
+
 A Track B method, which builds its own policy, has instead
 `fit(problem, data, deltas, rng) -> (policy, bounds)`, and is scored on the true improvement of
 the policy it returns.
@@ -45,6 +52,12 @@ from offcal.suite import evaluate, report
 rows = evaluate(MyCertifier(), reps=1000, workers=4)
 summary = report(rows)
 ```
+
+The arguments are checked before anything runs: grid indices must lie in the grid, levels strictly
+between 0 and 1 and distinct, and the number of replicates positive and within the problems the
+suite version describes, which means at most 1,000 per cell on the held-out arms (G4's draw index
+and the 50 draws of G3 and G6 are defined for that many) and at most 50, or a multiple of 50, on
+the development families (so that every replicate of F1 maps to one of its 50 draws).
 
 The held-out arms are run the same way, with `--families G2 G3 G4 G4c0.1 G4c10 G5 G6` or
 `evaluate(MyCertifier(), families=offcal.suite.HELDOUT)`, for Track A certifiers. One call serves
@@ -66,7 +79,9 @@ of cells whose Wilson lower bound lies above $`\delta`$. It also gives the false
 (certification when $`\Delta \le 10^{-9}`$ times the value range), the share of datasets where the
 candidate does not improve, power (certification rate when $`\Delta`$ is at least a tenth of the
 value range) and the calibration curve, the miss rate at each $`\delta`$ per family, which for a
-calibrated method lies on or below the diagonal.
+calibrated method lies on or below the diagonal. It also records the evaluation itself: the families, the number
+of cells, the range of datasets per cell, the number of failures and the number of rows whose
+bounds are not nested.
 
 The plug-in example reports the improvement estimated by the maximum-likelihood model as its bound
 at every level, so its curve is flat: the same miss rate whatever $`\delta`$ is asked for. That is

@@ -43,6 +43,7 @@ def main():
     if args.json:
         Path(args.json).write_text(json.dumps(rep, indent=1, default=float))
     print(f"suite {rep['suite_version']}, {rep['datasets']} datasets, delta = {rep['delta']}")
+    print(f"failures {rep['failures']}, rows with non-nested bounds {rep['non_nested']}")
     print(f"bound-miss rate {rep['bmr']:.4f} [{rep['bmr_lo']:.4f}, {rep['bmr_hi']:.4f}], "
           f"power {rep['power']:.3f}, cells with miss rate above delta: "
           f"{rep['cells_above_delta']} of {len(rep['cells'])}")

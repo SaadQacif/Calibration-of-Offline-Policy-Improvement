@@ -104,6 +104,48 @@ def suite_version(heldout: bool = False) -> str:
     return f"{PROTOCOL}-h{heldout_fingerprint()}" if heldout else f"{PROTOCOL}-{fingerprint()}"
 
 
+class _Checked:
+    """Wraps a certifier so that output of the wrong shape or type becomes a failure of that
+    dataset (the runner records any exception as one) instead of stopping the evaluation. It
+    draws nothing from the generator itself, so the wrapped certifier's rows are unchanged."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.name = getattr(inner, "name", type(inner).__name__)
+        if hasattr(inner, "fit"):
+            self.fit = self._fit
+
+    @staticmethod
+    def _bounds(lb, deltas) -> np.ndarray:
+        try:
+            arr = np.asarray(lb, dtype=np.float64)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"bounds are not numbers: {exc}") from exc
+        if arr.shape != (len(deltas),):
+            raise ValueError(f"bounds have shape {arr.shape}, expected ({len(deltas)},)")
+        return arr
+
+    def lower_bounds(self, problem, cert, data, pi_c, deltas, rng):
+        return self._bounds(self.inner.lower_bounds(problem, cert, data, pi_c, deltas, rng),
+                            deltas)
+
+    def _fit(self, problem, data, deltas, rng):
+        pi, lb = self.inner.fit(problem, data, deltas, rng)
+        return pi, self._bounds(lb, deltas)
+
+
+def nested(row: dict, deltas: Sequence[float], tol: float = 1e-12) -> bool:
+    """Whether a row's bounds are nested: a bound at a smaller delta (higher confidence) is never
+    above the bound at a larger delta. Every valid family of lower bounds can be made nested, and
+    a violation usually points to independent randomness at each level. Failed rows count as
+    nested, since they make no claim."""
+    if row.get("failed", False):
+        return True
+    b = [row[f"lb_{d:g}"] for d in sorted(deltas)]
+    slack = tol * max(1.0, row["value_range"])
+    return all(x <= y + slack for x, y in zip(b[:-1], b[1:], strict=True))
+
+
 class _Placeholder:
     """Takes a position in the method list without running (see ``position`` in evaluate)."""
 
@@ -155,6 +197,7 @@ def heldout_rows(certifier, arm: str, e: int, j: int, r: int, deltas: Sequence[f
 
 def _job(args):
     certifier, family, e, j, reps, r, deltas, position = args
+    certifier = _Checked(certifier)
     if family in HELDOUT:
         return heldout_rows(certifier, family, e, j, r, deltas, position)
     methods = [_Placeholder()] * position + [certifier]
@@ -184,8 +227,16 @@ def evaluate(certifier, families: Sequence[str] = FAMILIES,
     if heldout and not all(f in HELDOUT for f in families):
         raise ValueError("development families and held-out arms are separate suites; "
                          "evaluate them in separate calls")
+    _check_reps(reps, heldout)
     es = list(range(len(EPS_GRID))) if eps_index is None else list(eps_index)
     ns = list(range(len(N_GRID))) if n_index is None else list(n_index)
+    if not es or any(not 0 <= e < len(EPS_GRID) for e in es):
+        raise ValueError(f"eps indices must lie in 0..{len(EPS_GRID) - 1}, got {es}")
+    if not ns or any(not 0 <= j < len(N_GRID) for j in ns):
+        raise ValueError(f"n indices must lie in 0..{len(N_GRID) - 1}, got {ns}")
+    deltas = tuple(float(d) for d in deltas)
+    if not deltas or any(not 0.0 < d < 1.0 for d in deltas) or len(set(deltas)) != len(deltas):
+        raise ValueError(f"deltas must be distinct levels strictly between 0 and 1, got {deltas}")
     jobs = [(certifier, f, e, j, reps, r, tuple(deltas), position)
             for f in families for e in es for j in ns for r in range(reps)]
     if workers > 1:
@@ -195,7 +246,22 @@ def evaluate(certifier, families: Sequence[str] = FAMILIES,
         out = [_job(job) for job in jobs]
     version = suite_version(heldout)
     rows = [dict(row, suite_version=version) for rows in out for row in rows]
+    for row in rows:
+        row["nested"] = nested(row, deltas)
     return rows
+
+
+def _check_reps(reps: int, heldout: bool) -> None:
+    """Replicate counts that stay inside the problems the suite version fingerprints: on the
+    held-out arms at most the study's 1,000 per cell (G4's draw index and G3's and G6's draw
+    count are defined for those only), and on F1 at most 50 or a multiple of 50, so that every
+    replicate maps to one of F1's 50 draws."""
+    if not isinstance(reps, int) or isinstance(reps, bool) or reps < 1:
+        raise ValueError(f"reps must be a positive integer, got {reps!r}")
+    if heldout and reps > cf.R:
+        raise ValueError(f"the held-out arms define at most {cf.R} replicates per cell")
+    if not heldout and reps > DRAWS and reps % DRAWS:
+        raise ValueError(f"reps must be at most {DRAWS} or a multiple of {DRAWS} on F1's draws")
 
 
 def calibration_curve(rows: list[dict], deltas: Sequence[float] = CURVE_DELTAS,
@@ -232,8 +298,16 @@ def report(rows: list[dict], delta: float = 0.05) -> dict:
     big = [r for r in rows if r["delta_true"] >= 0.1 * r["value_range"]]
     power = float(np.mean([(not r.get("failed", False)) and r[col] > 0 for r in big])) \
         if big else float("nan")
+    per_cell: dict[tuple, int] = {}
+    for r in rows:
+        k = (r["family"], r["eps"], r["n"])
+        per_cell[k] = per_cell.get(k, 0) + 1
     return {
         "suite_version": versions.pop(), "delta": delta, "datasets": len(rows),
+        "families": sorted({r["family"] for r in rows}), "cells_evaluated": len(per_cell),
+        "datasets_per_cell": [min(per_cell.values()), max(per_cell.values())],
+        "failures": sum(bool(r.get("failed", False)) for r in rows),
+        "non_nested": sum(not r.get("nested", True) for r in rows),
         "bmr": miss / len(rows), "bmr_lo": lo, "bmr_hi": hi,
         "worst_cell": {k: worst[k] for k in ("family", "eps", "n", "bmr", "bmr_lo", "bmr_hi")},
         "cells_above_delta": sum(c["bmr_lo"] > delta for c in cells),

@@ -46,3 +46,19 @@ def test_heldout_refuses_track_b():
 
     with pytest.raises(ValueError, match="Track A"):
         suite.evaluate(TrackB(), families=["G2"], eps_index=[0], n_index=[0], reps=1)
+
+
+def test_heldout_replicates_are_limited_to_the_study_grid():
+    with pytest.raises(ValueError, match="at most 1000"):
+        suite.evaluate(cf.methods()[0], families=["G4"], eps_index=[0], n_index=[0], reps=1001)
+
+
+def test_heldout_malformed_output_is_a_failure():
+    class Wrong:
+        name = "wrong"
+
+        def lower_bounds(self, problem, cert, data, pi_c, deltas, rng):
+            return [[0.0]]
+
+    rows = suite.evaluate(Wrong(), families=["G2"], eps_index=[5], n_index=[0], reps=1)
+    assert rows[0]["failed"] and "shape" in rows[0]["error"]

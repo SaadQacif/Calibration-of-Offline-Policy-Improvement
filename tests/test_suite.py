@@ -76,3 +76,39 @@ def test_position_reproduces_the_study_rows():
     (mine,) = suite._job((methods[k], "F3", 3, 1, 1000, 7, DELTAS, k))
     theirs = study[k]
     assert all(mine[f"lb_{d:g}"] == theirs[f"lb_{d:g}"] for d in DELTAS)
+
+
+class _WrongShape:
+    name = "wrong_shape"
+
+    def lower_bounds(self, problem, cert, data, pi_c, deltas, rng):
+        return np.zeros(len(deltas) + 1)
+
+
+class _NotNested:
+    name = "not_nested"
+
+    def lower_bounds(self, problem, cert, data, pi_c, deltas, rng):
+        return -np.arange(len(deltas), dtype=float)  # falls as delta grows
+
+
+def test_malformed_output_is_a_failure_of_that_dataset():
+    rows = suite.evaluate(_WrongShape(), families=["F3"], eps_index=[5], n_index=[0], reps=2)
+    assert len(rows) == 2 and all(r["failed"] and "shape" in r["error"] for r in rows)
+    assert suite.report(rows)["failures"] == 2
+
+
+def test_non_nested_bounds_are_flagged():
+    rows = suite.evaluate(_NotNested(), families=["F3"], eps_index=[5], n_index=[0], reps=2)
+    assert not any(r["nested"] for r in rows) and suite.report(rows)["non_nested"] == 2
+    ok = suite.evaluate(HCOPEStudentT(), families=["F3"], eps_index=[5], n_index=[0], reps=2)
+    assert all(r["nested"] for r in ok)
+
+
+@pytest.mark.parametrize("kw", [{"reps": 0}, {"reps": 120}, {"reps": 2.0}, {"eps_index": [6]},
+                                {"n_index": [-1]}, {"deltas": (0.0, 0.5)}, {"deltas": (0.1, 0.1)},
+                                {"deltas": ()}])
+def test_invalid_arguments_are_refused(kw):
+    args = {"families": ["F3"], "eps_index": [5], "n_index": [0], "reps": 2} | kw
+    with pytest.raises(ValueError):
+        suite.evaluate(HCOPEStudentT(), **args)
