@@ -58,8 +58,8 @@ def test_heterogeneous_trials_err_no_more_than_the_binomial(mean, spread):
 
 
 def test_posterior_draws_of_the_improvement_have_no_ties():
-    """Lemma 1 holds with equality, so the matched arm's miss rate is exactly 0.05: on stand-in
-    G4 datasets the 1,999 posterior values of the improvement are all distinct."""
+    """Lemma 1 holds with equality when the improvement is not constant (Proposition 7a): on
+    stand-in G4 datasets the 1,999 posterior values of the improvement are all distinct."""
     for i, j, r in [(0, 0, 0), (1, 0, 5), (3, 1, 7), (5, 2, 9), (2, 3, 4)]:
         env = cf.environment("SG4", i, j, r)
         pi_b = behaviour_policy(env.pi_ref, env.mdp, cf.EPS_GRID[i])

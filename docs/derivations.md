@@ -196,58 +196,93 @@ $`Q^*`$, the reference policy of the families other than G4) is the greedy polic
 infinite-horizon discounted $`Q^*`$ when $`\gamma < 1`$ (`coverage.optimal_q`). It is a fixed,
 stationary comparator for coverage and is not, in general, the stationary maximiser of $`J_H`$.
 `tests/test_posthoc_theory.py::test_reference_policy_differs_from_the_finite_horizon_optimum`
-records a two-state example: state 0 pays 0.6 and stays under one action and pays 0 and moves to an
-absorbing state paying 1 under the other. With $`\gamma = 0.9`$ the discounted $`Q^*`$ prefers to
-move ($`9`$ against $`6`$), so $`\pi^*`$ moves, while with $`H = 2`$ staying is optimal:
-$`J_2(\pi^*) = 0.9 < 1.14`$. The shared candidate is also built from the infinite-horizon
+records a two-state example at the study's own horizon and discount: state 0 pays 0.8999 and
+stays under one action, and pays 0 and moves to an absorbing state paying 1 under the other. With
+$`\gamma = 0.9`$ the discounted values are 8.999 for staying and 9.000 for moving, so $`\pi^*`$
+moves, while over $`H = 50`$ steps staying is better: $`J_{50}`$ is 8.9526 for staying and 8.9485
+for moving. A second test with a reward of 0.6 shows the same disagreement at $`H = 2`$ and the
+agreement that returns once the stay reward is far from the threshold. The shared candidate is also built from the infinite-horizon
 discounted values of the fitted model. Neither choice affects any guarantee: Propositions 1 to 6
 hold for any measurable candidate, and $`C^*`$ is a method-independent description of the data,
 not part of any method.
 
 **When equality holds.** Proposition 2 gives $`\Pr(\Delta < \hat L) \le k/(M+1)`$ under (A1) to
-(A4) and $`k = \lfloor \delta(M+1) \rfloor \ge 1`$. The inequality becomes the equality
-$`\Pr(\Delta < \hat L) = k/(M+1)`$ when, in addition, the posterior law of $`\Delta(\cdot, D)`$ is
-atomless for almost every $`D`$, which by Proposition 6 holds when the posterior is a product of
-Dirichlet laws with positive parameters and $`\Delta(\cdot, D)`$ is not constant. Proposition 7
-shows that in the matched arm G4 non-constancy holds almost surely. The equality then holds for the
-prior-averaged rate, and for the rate conditional on any event defined by $`D`$ alone, but not for
-the rate at a fixed MDP, about which Proposition 2 says nothing.
+(A4) and $`k = \lfloor \delta(M+1) \rfloor \ge 1`$. The exact value is as follows.
 
-**Proposition 7 (non-constancy in the matched arm).** Let $`S \ge 2`$, $`A \ge 2`$, $`\rho_0`$
-uniform, rewards $`R \in [0,1]^{S \times A}`$ with a density, a behaviour policy
+**Proposition 7 (exact miss rate).** Under (A1) to (A4), with a product of Dirichlet posteriors with
+positive parameters and $`k \ge 1`$, let $`q = \Pr\bigl(\theta \mapsto \Delta(\theta, D)\ \text{is
+constant on}\ \Theta\bigr)`$. Then
+
+```math
+\Pr\bigl(\Delta(\theta, D) < \hat L(D)\bigr) = \frac{k}{M + 1}\,(1 - q).
+```
+
+*Proof.* Condition on $`D`$. If $`\Delta(\cdot, D)`$ is not constant, its posterior law is atomless
+by Proposition 6 and Lemma 1 gives the conditional miss probability $`k/(M+1)`$ exactly. If it is
+constant, every $`Z_j`$ equals $`Z_0`$, so $`\hat L = Z_0`$ and the strict miss $`Z_0 < \hat L`$
+cannot occur. Averaging over $`D`$ gives the result. $`\blacksquare`$
+
+The matched arm therefore has miss rate exactly $`0.05`$ if and only if $`q = 0`$. Whether $`q = 0`$
+depends on the behaviour policy and on the candidate rule, including its numerical tie rule.
+
+**Proposition 7a (when the improvement can be constant).** Let $`S \ge 2`$, $`A \ge 2`$,
+$`\rho_0`$ uniform, rewards $`R \in [0,1]^{S \times A}`$ with a density, a behaviour policy
 $`\pi_b = (1-\varepsilon)\pi_{\mathrm{ref}} + \varepsilon\,\mathrm{uniform}`$ with each
 $`\pi_{\mathrm{ref}}(\cdot \mid s)`$ drawn from a law with a density on the open simplex,
 independently of $`R`$, and a candidate $`\pi_c = c(D)`$ taking values in a finite set
-$`\mathcal{C}`$ of policies that does not depend on $`R`$ or $`\pi_b`$ (deterministic policies with
-uniform splitting of ties form such a set). Then
-$`\Pr\bigl(\theta \mapsto \Delta(\theta, D)\ \text{is constant on}\ \Theta\bigr) = 0`$.
+$`\mathcal{C}`$ of policies that does not depend on $`R`$ or $`\pi_b`$. (The study's candidate rule,
+a greedy policy that splits ties, including near-ties within a relative tolerance of
+$`10^{-9}`$, uniformly over the tied actions, takes values in the finite set of policies that are
+uniform on a non-empty subset of actions in each state; the tolerance decides which element is
+chosen, not the set.)
+
+(a) If $`\varepsilon < 1`$, then $`q = 0`$.
+
+(b) If $`\varepsilon = 1`$, so that $`\pi_b`$ is uniform, then up to a null event
+$`\Delta(\cdot, D)`$ is constant exactly when the candidate is uniform in every state, in which case
+$`\Delta(\cdot, D) \equiv 0`$; hence $`q = \Pr(\pi_c(\cdot \mid s) = \mathrm{uniform}\ \text{for
+all}\ s)`$, which need not be zero.
 
 *Proof.* Write $`g_\pi(s) = \sum_a (\pi - \pi_b)(a \mid s) R(s, a)`$ and
-$`c_H = \sum_{t<H} \gamma^t`$. $`\Delta(\cdot, D)`$ is a polynomial, hence continuous, on the closed
-set $`\Theta`$, so if it is constant on $`\Theta`$ it takes the same value at the two kinds of
-vertex kernel below. Under the kernel $`\theta^{\circ}`$ in which every state loops to itself,
-$`\Delta(\theta^{\circ}, D) = c_H\, \rho_0^\top g_{\pi_c}`$. Under the kernel $`\theta^{s^*}`$ in
-which every pair moves to $`s^*`$, $`\Delta(\theta^{s^*}, D) = \rho_0^\top g_{\pi_c} + (c_H - 1)\,
-g_{\pi_c}(s^*)`$. Equality for every $`s^*`$ forces $`(c_H - 1)(\rho_0^\top g_{\pi_c} -
-g_{\pi_c}(s^*)) = 0`$, and since $`c_H > 1`$ and $`\rho_0`$ is uniform, $`g_{\pi_c}(s) =
-g_{\pi_c}(s')`$ for all $`s, s'`$. Hence the event of constancy is contained in
-$`B = \bigcup_{\pi \in \mathcal{C}} \bigcap_{s, s'} \{g_\pi(s) = g_\pi(s')\}`$, which does not
-involve $`D`$. Fix $`\pi \in \mathcal{C}`$ and two states $`s \ne s'`$. Given $`\pi_b`$,
-$`g_\pi(s) - g_\pi(s')`$ is a linear form in the coordinates $`R(s, \cdot)`$ and $`R(s', \cdot)`$
-with coefficient vectors $`(\pi - \pi_b)(\cdot \mid s)`$ and $`-(\pi - \pi_b)(\cdot \mid s')`$.
-Both vanish only if $`\pi_b(\cdot \mid s) = \pi(\cdot \mid s)`$, an event of probability zero
-because $`\pi_b(\cdot \mid s)`$ has a density and $`\pi(\cdot \mid s)`$ is one of finitely many
-vectors. Otherwise the form is non-zero and its zero set has probability zero under the density of
-$`R`$, which is independent of $`\pi_b`$. A finite union of null events is null, so
-$`\Pr(B) = 0`$. $`\blacksquare`$
+$`c_H = \sum_{t<H} \gamma^t > 1`$. $`\Delta(\cdot, D)`$ is a polynomial, hence continuous, on the
+closed set $`\Theta`$, so if it is constant it takes the same value at the vertex kernels below.
+Under the kernel $`\theta^{\circ}`$ in which every state loops to itself,
+$`\Delta(\theta^{\circ}, D) = c_H\, \rho_0^\top g_{\pi_c}`$; under the kernel $`\theta^{s^*}`$ in
+which every pair moves to $`s^*`$, $`\Delta(\theta^{s^*}, D) = \rho_0^\top g_{\pi_c} +
+(c_H - 1)\, g_{\pi_c}(s^*)`$. Equality for every $`s^*`$, with $`\rho_0`$ uniform, forces
+$`g_{\pi_c}(s) = g_{\pi_c}(s')`$ for all $`s, s'`$. The constancy event is therefore contained in
+$`B = \bigcup_{\pi \in \mathcal{C}} B_\pi`$ with $`B_\pi = \bigcap_{s, s'}
+\{g_\pi(s) = g_\pi(s')\}`$, and $`\mathcal{C}`$ is finite and fixed in advance. For
+$`s \ne s'`$, given $`\pi_b`$, $`g_\pi(s) - g_\pi(s')`$ is a linear form in $`R(s, \cdot)`$ and
+$`R(s', \cdot)`$ with coefficient vectors $`(\pi - \pi_b)(\cdot \mid s)`$ and
+$`-(\pi - \pi_b)(\cdot \mid s')`$; where it is not the zero form, its zero set is null under the
+density of $`R`$, which is independent of $`\pi_b`$.
 
-G4 meets every condition: 15 states, 3 actions, uniform $`\rho_0`$, rewards uniform on
-$`[0,1]`$, $`\pi_{\mathrm{ref}}(\cdot \mid s) \sim \mathrm{Dirichlet}(1,1,1)`$ from a separate
-stream, and a deterministic candidate with uniform tie splitting. The two closed forms in the
-proof are checked against exact evaluation in
-`tests/test_posthoc_theory.py::test_improvement_at_the_two_vertex_kernels_has_the_stated_closed_form`.
-In floating point, ties could still arise by rounding; the check cited under Proposition 6 found
-none among 1,999 draws.
+(a) If $`\varepsilon < 1`$, $`\pi_b(\cdot \mid s)`$ has a density on a subset of the open simplex,
+so $`\pi_b(\cdot \mid s) = \pi(\cdot \mid s)`$ has probability zero for each of the finitely many
+$`\pi \in \mathcal{C}`$, the form is non-zero for every pair of states almost surely, and
+$`\Pr(B) = 0`$.
+
+(b) If $`\varepsilon = 1`$, the form for $`(s, s')`$ is the zero form exactly when
+$`\pi(\cdot \mid s) = \pi(\cdot \mid s') = \mathrm{uniform}`$. If $`\pi`$ is not uniform in some
+state $`s_1`$, the form for $`(s_1, s')`$ with any $`s' \ne s_1`$ is non-zero and $`B_\pi`$ is
+null. So, up to a null event, constancy implies that $`\pi_c`$ is uniform in every state.
+Conversely, if $`\pi_c = \pi_b`$ then $`\Delta(\cdot, D) \equiv 0`$. $`\blacksquare`$
+
+**Consequence for G4.** G4 meets the conditions: 15 states, 3 actions, uniform $`\rho_0`$, rewards
+uniform on $`[0,1]`$, $`\pi_{\mathrm{ref}}(\cdot \mid s) \sim \mathrm{Dirichlet}(1,1,1)`$ from a
+separate stream, and the candidate rule above. By (a), the five cells with $`\varepsilon < 1`$
+have $`q = 0`$ and miss rate exactly $`0.05`$. In the cell with $`\varepsilon = 1`$, (b) makes a
+constant improvement possible, and then the improvement is exactly zero. None of the 4,000
+recorded datasets of that cell in G4 (nor of G4c0.1 or G4c10) has a zero improvement: the smallest
+$`|\Delta|`$ there is 0.40 of the value range. The cell's $`q`$ has a 95% Clopper-Pearson upper
+bound of $`0.00092`$, so the arm's $`q`$ is at most $`0.00092/6 \approx 0.00015`$, and its exact
+miss rate $`0.05(1 - q)`$ lies in $`[0.049992, 0.05]`$, a difference that no sample of 24,000
+datasets can detect. Proposition 2's inequality holds in every case; only the claim of exact
+equality needs $`q = 0`$. The closed forms in the proof are checked against exact evaluation, and
+the boundary case, in which the improvement vanishes for every kernel and the posterior bound
+cannot miss, is checked directly, in `tests/test_posthoc_theory.py`. In floating point, ties could
+also arise by rounding; the check cited under Proposition 6 found none among 1,999 draws.
 
 **Randomised candidates.** If the candidate is $`c(D, U)`$ with $`U`$ independent of
 $`\theta`$, of the posterior draws and of $`D`$, condition on $`(D, U)`$ instead of $`D`$: the
@@ -541,13 +576,30 @@ explicit counterexample to its Gaussian and independence assumptions. Finite-ens
 the subject of Corollary 4: even with exact bootstrap members and no dependence, ten members give
 $`0.076`$ at a nominal $`0.05`$.
 
-In the confirmatory data (post hoc, `results/posthoc.md`, Section 6), datasets whose certification
-half missed a pair that the candidate reaches did not miss more often under method 7 than the
-others, so the zero-spread mechanism is not the source of the observed excess there. The observed
-low-coverage rates of method 7, 0.067 to 0.092, and its adequate-coverage rates, 0.055 to 0.078,
-are of the size that Corollary 4's finite-ensemble term alone predicts (0.076), which makes the
-finite number of members the leading candidate explanation; this is an interpretation of
-descriptive results, not a tested claim.
+**Measured spread.** Because method 7's bound is $`\bar Z - z_{1-\delta} S`$, the spread of
+every recorded dataset is recovered exactly from two of its four recorded levels,
+
+```math
+S = \frac{L_{0.2} - L_{0.05}}{z_{0.95} - z_{0.80}},
+```
+
+and the levels 0.01 and 0.10 give the same value to within $`10^{-15}`$ of the value range on
+every row. In the confirmatory data (post hoc, `results/posthoc.md`, Section 7), taking
+$`S \le 10^{-12}`$ of the value range as zero, no dataset of G2, G3, the three G4 arms or G6 has
+zero spread. In G5, 1,668 of 24,000 datasets (0.070) do, all at $`\varepsilon \ge 0.75`$ and all
+but 6 at $`n \le 200`$; on each, all ten members estimate the improvement as zero to within
+$`1.9 \times 10^{-15}`$ of the value range, and the bound misses exactly when the candidate is
+worse than the behaviour policy, which happens on 778 of them. So
+$`\Pr(S = 0, A > 0) = 0.032`$ (95% interval $`[0.030, 0.035]`$) in G5 for both ensembles; method 7
+misses on 0.080 of G5's datasets but on 0.051 of those with positive spread. In G5 the excess of
+method 7 is therefore the zero-spread mechanism, and since its limit 0.032 is below 0.05,
+Proposition 8 allows a finite inflation to restore the level there, at the cost of widening every
+bound. On the other families Proposition 8 does not bind. Their low-coverage rates for method 7,
+and its adequate-coverage rates, are of the size that Corollary 4's finite-ensemble term alone
+predicts (0.076), which makes the finite number of members the leading candidate explanation
+there; this is an interpretation of descriptive results, not a tested claim. A split by whether the
+certification half missed a pair that the candidate reaches (Section 6 of the same file) does not
+isolate the mechanism: every zero-spread dataset has such a gap, but so do 68% of G5's datasets.
 
 ## 4. The posterior bound under a misspecified prior
 
@@ -680,10 +732,10 @@ $`\blacksquare`$
 
 When $`\Delta(\cdot, D)`$ is constant, every $`Z_j`$ equals $`Z_0`$, $`\hat L = Z_0`$ and the
 dataset contributes no miss, so the miss rate is at most $`k / (M + 1)`$ in every case and equal
-to it when constant improvements have probability zero. In G4 the reference policy has every
-entry positive and the candidate is deterministic, so they differ in every state; constancy then
-needs a polynomial identity between the drawn rewards and the drawn policy, which has probability
-zero under their continuous laws. The check
+to it when constant improvements have probability zero. Proposition 7 in Section 1.6 gives the
+exact rate $`k/(M+1)(1 - q)`$, and Proposition 7a shows that in G4 $`q = 0`$ in every cell with
+$`\varepsilon < 1`$, while at $`\varepsilon = 1`$ a constant improvement is possible when the
+candidate is uniform in every state; none of the recorded datasets of that cell has one. The check
 `tests/test_confirmatory_theory.py::test_posterior_draws_of_the_improvement_have_no_ties` finds
 1,999 distinct posterior values of $`\Delta`$ in binary64 on stand-in datasets drawn from G4's
 law. An equivalence test around 0.05 is therefore the right test for the matched arm: a miss
@@ -753,8 +805,8 @@ impossibility.
 | Exact coverage $`C^*`$ | the low-coverage sets | `exact.concentrability`, `scripts/heldout_coverage.py` | `test_exact.py::test_concentrability_known_values`, `test_heldout_coverage.py::test_g4_low_coverage_set_uses_the_draws_the_datasets_use` |
 | Hoeffding (1956), heterogeneous trials | every decision rule | `scripts/confirmatory_oc.py`, `scripts/confirmatory_report.py` | `test_confirmatory_theory.py::test_heterogeneous_trials_err_no_more_than_the_binomial` |
 | The confirmatory runner reproduces the development pipeline | every result | `confirmatory.run_dataset` | `test_confirmatory.py::test_runner_matches_the_development_runner` |
-| $`J_H`$ against $`J_\infty`$: the reference policy of $`C^*`$ is the greedy policy of the discounted $`Q^*`$ | coverage, reference policies | `coverage.optimal_q`, `exact.optimal_q_finite` | `test_posthoc_theory.py::test_reference_policy_differs_from_the_finite_horizon_optimum`, `test_posthoc_theory.py::test_the_two_agree_once_the_horizon_is_long` |
-| Proposition 7, non-constancy in the matched arm | equality in II-a | Section 1.6 | `test_posthoc_theory.py::test_improvement_at_the_two_vertex_kernels_has_the_stated_closed_form` |
+| $`J_H`$ against $`J_\infty`$: the reference policy of $`C^*`$ is the greedy policy of the discounted $`Q^*`$ | coverage, reference policies | `coverage.optimal_q`, `exact.optimal_q_finite` | `test_posthoc_theory.py::test_reference_policy_differs_from_the_optimum_at_the_study_horizon`, `test_posthoc_theory.py::test_reference_policy_differs_from_the_finite_horizon_optimum` |
+| Propositions 7 and 7a, exact miss rate and when the improvement can be constant | equality in II-a | Section 1.6 | `test_posthoc_theory.py::test_improvement_at_the_two_vertex_kernels_has_the_stated_closed_form`, `test_posthoc_theory.py::test_uniform_candidate_at_epsilon_one_gives_a_constant_improvement_and_no_miss`, `test_posthoc_theory.py::test_recorded_epsilon_one_datasets_have_no_constant_improvement` |
 | Proposition 8, limits of variance inflation | interpretation of Investigation I | Section 3.4 | `test_posthoc_theory.py::test_inflation_cannot_push_the_miss_rate_below_the_zero_spread_mass` |
 | Composite nulls of the majority rule; Proposition 9, partial conjunction (post hoc) | reanalysis of I and I-b | `scripts/posthoc_analyses.py` | `test_posthoc_theory.py::test_majority_rule_can_exceed_its_equal_rate_error_under_a_composite_null`, `test_posthoc_theory.py::test_partial_conjunction_keeps_its_level_under_the_same_composite_null` |
 
@@ -768,7 +820,7 @@ uses the standard noncentral $`t`$ distribution; its use to describe an ensemble
 Corollary 4 with the correlated-member form, are derived for this study. Proposition 5 is a
 standard coupling argument applied to posterior order statistics. Proposition 6 combines the
 zero-set lemma for polynomials (Mityagin, 2015) with absolute continuity of the Dirichlet law;
-Proposition 7 and Proposition 8 are derived for this study. Proposition 9 is the Bonferroni
+Propositions 7, 7a and 8 are derived for this study. Proposition 9 is the Bonferroni
 partial-conjunction test of Benjamini and Heller (2008). Hoeffding's (1956) theorem on
 heterogeneous trials is used as stated. None of these results has an independent review; the
 numerical checks in the table above test their consequences, not their proofs.
@@ -827,6 +879,41 @@ configuration of the families' rates. Investigation II-b needs no correction: "b
 an intersection-union test, whose level is that of each component test. The test of II-a is a
 single equivalence test.
 
+**Paired comparisons under heterogeneity.** The post hoc comparisons of two methods on the same
+datasets (`results/posthoc.md`, Section 4) use the indicators $`a_i, b_i`$ of a miss by each method
+on dataset $`i`$, independent across datasets given the drawn MDPs, with probabilities
+$`p_{a,i}, p_{b,i}`$ that vary with $`i`$. Let $`\pi_i = \Pr(a_i \ne b_i)`$ and
+$`D_i = a_i - b_i`$, so that $`\mathbb{E} D_i = p_{a,i} - p_{b,i}`$.
+
+*Sharp null, $`p_{a,i} = p_{b,i}`$ for every $`i`$.* Then
+$`\Pr(a_i = 1, b_i = 0) = \Pr(a_i = 0, b_i = 1)`$ for every $`i`$, so given the set of discordant
+datasets their directions are independent fair coin flips, and the exact McNemar test is exact,
+however much $`\pi_i`$ varies.
+
+*Weak null, $`\sum_i (p_{a,i} - p_{b,i}) = 0`$.* The McNemar test is not exact for this null; its
+normal approximation is conservative, because $`\operatorname{Var}(\sum_i D_i) = \sum_i (\pi_i -
+(\mathbb{E} D_i)^2) \le \sum_i \pi_i`$. A finite-sample test follows. At level $`\alpha`$, let
+$`V`$ be the one-sided $`1 - \alpha/2`$ Clopper-Pearson upper bound for $`\sum_i \pi_i`$ computed from
+the number of discordant datasets; it is valid for a sum of independent, non-identical indicators by
+Hoeffding (1956). Since $`|D_i - \mathbb{E} D_i| \le 2`$ and $`\operatorname{Var}(D_i) \le \pi_i`$,
+Bernstein's inequality gives, on the event that $`V`$ is valid,
+
+```math
+\Pr\Bigl(\Bigl|\sum_i D_i\Bigr| \ge s\Bigr) \le 2 \exp\Bigl(-\frac{s^2}{2 (V + 2 s / 3)}\Bigr),
+```
+
+and the test rejects when this bound is at most $`\alpha/2`$. Its level is at most $`\alpha`$ by a
+union bound over the two steps, and its p-value is the smallest such $`\alpha`$. Both sets of
+p-values are Holm-adjusted over the table. `tests/test_posthoc_metrics.py` checks that the test
+keeps its level on a heterogeneous null in which half the datasets favour each method, and that
+the McNemar test keeps its level under a sharp null with varying rates.
+
+**Loss from false certification.** The expected loss $`\mathbb{E}[\max(-\Delta, 0)\,
+\mathbf{1}\{L > 0\}]`$, in units of the value range, uses the exact sign of $`\Delta`$, so that a
+certified candidate with a tiny positive improvement adds nothing. The false-certification counts
+use the study's convention $`\Delta \le 10^{-9}`$ of the value range; in the confirmatory data the
+exact condition $`\Delta \le 0`$ gives the same counts in every arm and method.
+
 ## Change log
 
 On 2026-12-20, Propositions 1 and 2 were written with proofs. Later the same day the assumptions
@@ -843,7 +930,11 @@ confirmatory protocol Section 6 (Proposition 6, heterogeneous trials, the popula
 family, multiplicity) and Section 7 (statements, code and tests) were added.
 
 On 2027-01-01, after the confirmatory results, Section 1.6 (the two objectives, the conditions for
-equality, Proposition 7 and randomised candidates), Section 3.4 (Proposition 8) and Section 8 (the
+equality, Propositions 7 and 7a and randomised candidates), Section 3.4 (Proposition 8) and Section 8 (the
 composite null of the majority rule and Proposition 9, with the post hoc reanalysis) were added,
 and the status of each result was stated in Section 7. The multiplicity paragraph of Section 6
-now points to Section 8; the preregistration itself is unchanged.
+now points to Section 8; the preregistration itself is unchanged. Later the same day,
+Proposition 7 was restated with the exact rate $`k/(M+1)(1 - q)`$ and
+Proposition 7a added for the boundary $`\varepsilon = 1`$, the two-state example was moved to the
+study's horizon, Section 3.4 gained the directly measured spread, and Section 8 the paired tests
+under heterogeneity and the definition of the loss.
