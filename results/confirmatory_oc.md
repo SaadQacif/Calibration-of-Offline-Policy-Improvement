@@ -21,3 +21,6 @@ Investigation II, matched arm (equivalence to 0.05 within 0.01)
 | Pr(fails) | 0.982 | 0.351 | 0.024 | < 0.0005 | < 0.0005 | < 0.0005 | < 0.0005 | < 0.0005 | 0.024 | 0.247 | 0.889 |
 
 Investigation II, each misspecified arm (at most 0.10)
+| True BMR | 0.090 | 0.095 | 0.100 | 0.105 | 0.110 |
+| Pr(passes) | 1.000 | 0.735 | 0.024 | < 0.0005 | < 0.0005 |
+| Pr(fails) | < 0.0005 | < 0.0005 | 0.025 | 0.725 | 0.999 |

@@ -1,14 +1,20 @@
-# One-command reproduction (roadmap step 16).
-#   make reproduce-dev     every development result from its seeds: the main study on F1 to F3,
-#                          the linear family, the ablations, methods 11 and 12, the L1 prior check,
-#                          and their tables and figures (about 30 hours on 4 cores)
-#   make reproduce-paper   the paper from those results
-#   make verify-artifacts  every file against results/MANIFEST.sha256
-#   make reproduce         all of the above, after the tests
-#   make rehearse-confirmatory  the confirmatory pipeline on stand-ins (no held-out family)
-#   make verify-protocol   the hashes that identify the frozen protocol
-#   make reproduce-confirmatory  the confirmatory study (only after the preregistration-v1.0 tag;
-#                          about 4 hours on 8 cores) and its report
+# Reproduction (roadmap step 16), from the cheapest check to the full rerun.
+#   make verify            lint, types, tests and the frozen-protocol check (minutes)
+#   make verify-protocol   the freeze tag exists and no file that can change a result differs
+#                          from it; fails if not
+#   make verify-confirmatory  the same, plus every confirmatory part's marker and execution
+#                          revision (needs the raw confirmatory results in results/raw)
+#   make verify-artifacts  every raw result, table and figure against results/MANIFEST.sha256
+#   make reproduce-tables  every table, figure and the paper from the raw results already in
+#                          results/raw, with no simulation (minutes), then verify-artifacts
+#   make reproduce-dev     every development result from its seeds: the main study on F1 to F3
+#                          (about 2.5 hours on 4 cores), the linear family, the ablations, methods
+#                          11 and 12, the L1 prior check, and their tables and figures (about 30
+#                          hours on 4 cores in all)
+#   make rehearse-confirmatory  the confirmatory pipeline on stand-ins (about 50 minutes on 4 cores)
+#   make reproduce-confirmatory  the confirmatory study (only under the preregistration-v1.0 tag;
+#                          72 CPU-hours of method time), its report and figure
+#   make reproduce         everything above from the seeds, then the paper and verify-artifacts
 # WORKERS sets the number of processes.
 
 PY ?= python
@@ -33,10 +39,37 @@ REH := $(foreach a,SG2 SG3 SG4 SG4c0.1 SG4c10 SG5 SG6,$(foreach e,0 1 2 3 4 5,$(
 # the linear family L1 (preregistration §5a), one part per behaviour mix
 L1 := $(foreach e,0 1 2 3 4 5,$(RAW)/dev_L1_e$(e).csv)
 
-.PHONY: reproduce reproduce-dev reproduce-paper verify-artifacts test study tables figures paper \
-	manifest check clean-raw extensions rehearse-confirmatory verify-protocol reproduce-confirmatory
+.PHONY: reproduce reproduce-dev reproduce-paper reproduce-tables verify verify-artifacts test \
+	study tables figures paper manifest check clean-raw extensions rehearse-confirmatory \
+	verify-protocol verify-confirmatory reproduce-confirmatory confirmatory-tables
 
-reproduce: test reproduce-dev reproduce-paper verify-artifacts
+reproduce: test reproduce-dev rehearse-confirmatory reproduce-confirmatory reproduce-paper \
+	verify-artifacts
+
+verify: test verify-protocol
+
+# tables, figures and the paper from the raw results already present; stops before any
+# simulation if a raw file is missing
+RAWFILES := $(DEV) $(ABL) $(EXT) $(L1) $(CONF) $(REH) $(RAW)/diag_l1_prior.csv \
+	$(RAW)/diag_posterior_399.csv $(RAW)/ext_ensemble_calibrated_L1.retimed.csv
+reproduce-tables:
+	@missing="$(filter-out $(wildcard $(RAWFILES)),$(RAWFILES))"; \
+	if [ -n "$$missing" ]; then echo "missing raw files: $$missing"; exit 1; fi
+	$(PY) scripts/dev_report.py $(DEV) > results/dev_tables.md
+	$(PY) scripts/score_t2.py $(DEV) > results/t2_score.md
+	$(PY) scripts/t2_diagnostics.py $(DEV) > results/t2_diagnostics.md
+	$(PY) scripts/ablations_report.py > results/ablations.md
+	$(PY) scripts/extensions_report.py > results/extensions.md
+	$(PY) scripts/l1_report.py $(L1) > results/l1_tables.md
+	$(PY) scripts/l1_prior_check.py --report-only > results/l1_prior.md
+	$(PY) scripts/posterior_draws_check.py --report-only > results/posterior_draws.md
+	$(PY) scripts/confirmatory_oc.py > results/confirmatory_oc.md
+	$(PY) scripts/confirmatory_report.py $(RAW)/rehearsal --standin > results/confirmatory_rehearsal.md
+	$(PY) scripts/figures.py $(DEV)
+	$(MAKE) --no-print-directory confirmatory-tables
+	$(PY) scripts/paper_tables.py
+	cd paper && latexmk -pdf -interaction=nonstopmode -quiet main.tex
+	$(MAKE) --no-print-directory verify-artifacts
 
 reproduce-dev: study tables figures extensions
 
@@ -117,14 +150,20 @@ rehearse-confirmatory:
 verify-protocol:
 	@$(PY) -c "import hashlib; from offcal import confirmatory as cf; \
 	print('PREREGISTRATION.md', hashlib.sha256(open('PREREGISTRATION.md','rb').read()).hexdigest()); \
-	print('configuration     ', cf.config_sha256()); \
-	print('frozen and unchanged:', cf.heldout_allowed())"
-	@git rev-parse --verify --quiet refs/tags/preregistration-v1.0^{commit} || echo "no preregistration-v1.0 tag"
+	print('configuration     ', cf.config_sha256())"
+	$(PY) scripts/verify_provenance.py
+
+verify-confirmatory:
+	$(PY) scripts/verify_provenance.py $(RAW)
 
 reproduce-confirmatory:
 	$(PY) scripts/run_confirmatory.py $(RAW) $(WORKERS)
+	$(MAKE) --no-print-directory confirmatory-tables
+
+confirmatory-tables: verify-confirmatory
 	$(PY) scripts/confirmatory_report.py $(RAW) > results/confirmatory.md
 	$(PY) scripts/confirmatory_figure.py $(RAW)
+	$(PY) scripts/confirmatory_paper.py $(RAW)
 
 # the paper: number macros and tables from the raw results, then LaTeX
 paper: figures
