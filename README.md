@@ -67,7 +67,7 @@ size, and the posterior bound missed in 11.2% of datasets.
 |---|---|
 | `PREREGISTRATION.md` | The confirmatory protocol v1.0: question, arms, methods, decision rules with their operating characteristics, inference, execution |
 | `docs/confirmatory_study.md`, `results/confirmatory.md` | Results of the confirmatory study: the four decisions, every miss rate and power with its interval, execution and checks |
-| `results/posthoc.md`, `scripts/posthoc_analyses.py` | Post hoc analyses of the confirmatory results: partial-conjunction reanalysis, decision-level metrics, calibration at four levels, paired comparisons, heterogeneity |
+| `results/posthoc.md`, `scripts/posthoc_analyses.py` | Post hoc analyses of the confirmatory results: partial-conjunction reanalysis, decision-level metrics, calibration at four levels, paired comparisons, heterogeneity, the measured ensemble spread |
 | `docs/SCOPE_REFINEMENT.md`, `docs/archive/` | How the confirmatory programme was refined, and the earlier draft v0.18 under which the development study ran |
 | `docs/derivations.md` | Proofs: calibration of the posterior bound (exact at finite $`M`$), selection bias, the ensemble's miss rate, the posterior under a misspecified prior, the facts the confirmatory rules rely on; each with a numerical check, and a table from each statement to its code and tests |
 | `docs/development_study.md` | The development study: tables, figures, the scored theory prediction and its diagnostics |

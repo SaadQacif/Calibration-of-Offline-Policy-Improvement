@@ -30,7 +30,7 @@ Partial-conjunction p-value, at least 2 below: 5.51e-61; at least 2 above: 1.00e
 
 ## 2. Decision-level metrics at delta = 0.05
 
-FCR is the false-certification rate Pr(L > 0, Delta <= 0); FDR is the share of certifications that are false, Pr(Delta <= 0 | L > 0), shown only when there are certifications; loss is E[max(-Delta, 0) 1{L > 0}] in units of the value range; non-improving is the share of datasets whose candidate does not improve; overstatement is the mean of L - Delta over the misses, in units of the value range, which measures by how much a missed bound overstates the improvement.
+FCR is the false-certification rate Pr(L > 0, Delta <= 0); FDR is the share of certifications that are false, Pr(Delta <= 0 | L > 0), shown only when there are certifications; loss is E[max(-Delta, 0) 1{L > 0}] in units of the value range, which uses the exact sign of Delta; non-improving is the share of datasets whose candidate does not improve; overstatement is the mean of L - Delta over the misses, in units of the value range, which measures by how much a missed bound overstates the improvement.
 
 | Arm | Method | certified | non-improving | miss rate | FCR [95% CI] | FDR | loss | overstatement | power |
 |---|---|---|---|---|---|---|---|---|---|
@@ -72,6 +72,8 @@ FCR is the false-certification rate Pr(L > 0, Delta <= 0); FDR is the share of c
 | G6 | ensemble_shared | 1.000 | 0.000 | 0.4096 | 0.0000 [0.0000, 0.0002] | 0.0000 | 0.00e+00 | 0.0034 | 1.000 |
 | G6 | ensemble_independent | 1.000 | 0.000 | 0.0642 | 0.0000 [0.0000, 0.0002] | 0.0000 | 0.00e+00 | 0.0024 | 1.000 |
 | G6 | robust_model | 0.406 | 0.000 | 0.0000 | 0.0000 [0.0000, 0.0002] | 0.0000 | 0.00e+00 | -- | 0.406 |
+
+False certification above uses the study's convention, Delta <= 1e-9 of the value range; with the exact condition Delta <= 0 the counts are the same in every row. Certifications whose bound is positive but at most 1e-12 of the value range, a positive sign produced by rounding: G5 ensemble_shared: 35.
 
 ### By coverage level and sample size, ensemble with independent targets and posterior bound
 
@@ -195,34 +197,34 @@ FCR is the false-certification rate Pr(L > 0, Delta <= 0); FDR is the share of c
 
 ## 4. Paired comparisons of miss indicators on identical datasets
 
-Exact McNemar tests at delta = 0.05; 'a only' counts datasets where the first method missed and the second did not. p-values are Holm-adjusted over the whole table.
+At delta = 0.05, on datasets that both methods were run on; 'a only' counts datasets where the first method missed and the second did not, and 'difference' is the difference of the two miss rates. The datasets are independent given the MDP draws, but their miss probabilities differ from dataset to dataset, so two nulls are tested, and inference is conditional on the drawn MDPs. The exact McNemar test is exact for the sharp null that the two methods have equal miss probabilities on every dataset. The mean test is a finite-sample, conservative test of the weaker null that they are equal on average over the datasets (a Hoeffding bound on the discordance combined with Bernstein's inequality; docs/derivations.md, Section 8). Both sets of p-values are Holm-adjusted over the whole table.
 
-| Arm | a | b | datasets | a only | b only | Holm p |
-|---|---|---|---|---|---|---|
-| G2 | ensemble_independent | ensemble_shared | all | 11 | 9041 | 0.00e+00 |
-| G2 | ensemble_independent | posterior | all | 1975 | 53 | 0.00e+00 |
-| G2 | posterior | robust_model | all | 135 | 0 | 1.84e-40 |
-| G3 | ensemble_independent | ensemble_shared | all | 7 | 8776 | 0.00e+00 |
-| G3 | ensemble_independent | posterior | all | 1660 | 27 | 0.00e+00 |
-| G3 | posterior | robust_model | all | 47 | 0 | 1.42e-14 |
-| G4 | ensemble_independent | ensemble_shared | all | 14 | 8711 | 0.00e+00 |
-| G4 | ensemble_independent | posterior | all | 1475 | 764 | 6.68e-51 |
-| G4 | posterior | robust_model | all | 1232 | 0 | 0.00e+00 |
-| G4c0.1 | ensemble_independent | ensemble_shared | all | 14 | 8749 | 0.00e+00 |
-| G4c0.1 | ensemble_independent | posterior | all | 1728 | 465 | 4.50e-169 |
-| G4c0.1 | posterior | robust_model | all | 677 | 0 | 3.51e-203 |
-| G4c10 | ensemble_independent | ensemble_shared | all | 7 | 8697 | 0.00e+00 |
-| G4c10 | ensemble_independent | posterior | all | 1455 | 788 | 7.17e-45 |
-| G4c10 | posterior | robust_model | all | 1298 | 0 | 0.00e+00 |
-| G5 | ensemble_independent | ensemble_shared | all | 3 | 6767 | 0.00e+00 |
-| G5 | ensemble_independent | posterior | all | 1781 | 535 | 1.42e-154 |
-| G5 | posterior | robust_model | all | 681 | 0 | 2.39e-204 |
-| G6 | ensemble_independent | ensemble_shared | all | 3 | 8294 | 0.00e+00 |
-| G6 | ensemble_independent | posterior | all | 1527 | 140 | 9.39e-294 |
-| G6 | posterior | robust_model | all | 153 | 0 | 1.05e-45 |
-| G2 | ensemble_independent | ensemble_calibrated | low coverage | 939 | 238 | 6.69e-98 |
-| G3 | ensemble_independent | ensemble_calibrated | low coverage | 179 | 55 | 3.32e-16 |
-| G4 | ensemble_independent | ensemble_calibrated | low coverage | 377 | 96 | 6.41e-40 |
+| Arm | a | b | datasets | a only | b only | difference | McNemar, Holm p | mean test, Holm p |
+|---|---|---|---|---|---|---|---|---|
+| G2 | ensemble_independent | ensemble_shared | all | 11 | 9041 | -0.3763 | 0.00e+00 | 2.37e-303 |
+| G2 | ensemble_independent | posterior | all | 1975 | 53 | +0.0801 | 0.00e+00 | 7.22e-169 |
+| G2 | posterior | robust_model | all | 135 | 0 | +0.0056 | 1.84e-40 | 7.27e-12 |
+| G3 | ensemble_independent | ensemble_shared | all | 7 | 8776 | -0.3654 | 0.00e+00 | 2.37e-303 |
+| G3 | ensemble_independent | posterior | all | 1660 | 27 | +0.0680 | 0.00e+00 | 2.52e-144 |
+| G3 | posterior | robust_model | all | 47 | 0 | +0.0020 | 1.42e-14 | 1.71e-04 |
+| G4 | ensemble_independent | ensemble_shared | all | 14 | 8711 | -0.3624 | 0.00e+00 | 2.37e-303 |
+| G4 | ensemble_independent | posterior | all | 1475 | 764 | +0.0296 | 6.68e-51 | 1.38e-32 |
+| G4 | posterior | robust_model | all | 1232 | 0 | +0.0513 | 0.00e+00 | 6.25e-110 |
+| G4c0.1 | ensemble_independent | ensemble_shared | all | 14 | 8749 | -0.3640 | 0.00e+00 | 2.37e-303 |
+| G4c0.1 | ensemble_independent | posterior | all | 1728 | 465 | +0.0526 | 4.50e-169 | 3.16e-85 |
+| G4c0.1 | posterior | robust_model | all | 677 | 0 | +0.0282 | 3.51e-203 | 6.77e-60 |
+| G4c10 | ensemble_independent | ensemble_shared | all | 7 | 8697 | -0.3621 | 0.00e+00 | 2.37e-303 |
+| G4c10 | ensemble_independent | posterior | all | 1455 | 788 | +0.0278 | 7.17e-45 | 3.37e-29 |
+| G4c10 | posterior | robust_model | all | 1298 | 0 | +0.0541 | 0.00e+00 | 7.11e-116 |
+| G5 | ensemble_independent | ensemble_shared | all | 3 | 6767 | -0.2818 | 0.00e+00 | 2.37e-303 |
+| G5 | ensemble_independent | posterior | all | 1781 | 535 | +0.0519 | 1.42e-154 | 7.20e-81 |
+| G5 | posterior | robust_model | all | 681 | 0 | +0.0284 | 2.39e-204 | 3.29e-60 |
+| G6 | ensemble_independent | ensemble_shared | all | 3 | 8294 | -0.3455 | 0.00e+00 | 2.37e-303 |
+| G6 | ensemble_independent | posterior | all | 1527 | 140 | +0.0578 | 9.39e-294 | 8.88e-114 |
+| G6 | posterior | robust_model | all | 153 | 0 | +0.0064 | 1.05e-45 | 2.41e-13 |
+| G2 | ensemble_independent | ensemble_calibrated | low coverage | 939 | 238 | +0.0438 | 6.69e-98 | 6.44e-48 |
+| G3 | ensemble_independent | ensemble_calibrated | low coverage | 179 | 55 | +0.0344 | 3.32e-16 | 5.40e-08 |
+| G4 | ensemble_independent | ensemble_calibrated | low coverage | 377 | 96 | +0.0471 | 6.41e-40 | 4.80e-19 |
 
 ## 5. Heterogeneity across MDP draws, ensemble with independent targets
 
@@ -235,7 +237,7 @@ Per-draw miss rates at delta = 0.05 over the 480 datasets of each draw (all cove
 
 ## 6. Ensemble misses and unseen support
 
-Datasets split by whether the certification half missed a state-action pair that the candidate reaches, a case in which every bootstrap member shares the same gap.
+Datasets split by whether the certification half missed a state-action pair that the candidate reaches. A gap makes every bootstrap member share it, but it does not force their estimates to agree; Section 7 measures the spread itself.
 
 | Arm | Method | datasets with gap | miss rate, gap | miss rate, no gap |
 |---|---|---|---|---|
@@ -254,4 +256,45 @@ Datasets split by whether the certification half missed a state-action pair that
 | G6 | ensemble_independent | 3,853 | 0.0223 | 0.0722 |
 | G6 | ensemble_shared | 3,853 | 0.2569 | 0.4388 |
 | G6 | posterior | 3,853 | 0.0013 | 0.0073 |
+
+## 7. Zero ensemble spread, measured directly
+
+The spread S of methods 7 and 8 is recovered from the recorded bounds at two levels (the bound is mean - z S, so S = (L_0.2 - L_0.05) / (z_0.95 - z_0.80)); the bounds at 0.01 and 0.10 give the same S to within 1e-15 of the value range on every row. S counts as zero when it is at most 1e-12 of the value range, that is when all ten members agree up to rounding. Proposition 8 says that no inflation of the spread brings the miss rate below Pr(S = 0, miss). Intervals are 95% Clopper-Pearson.
+
+| Arm | Method | zero spread | zero spread and miss [95% CI] | miss rate | miss rate when S > 0 |
+|---|---|---|---|---|---|
+| G2 | ensemble_independent | 0 (0.0000) | 0.0000 [0.0000, 0.0002] | 0.0857 | 0.0857 |
+| G2 | ensemble_shared | 0 (0.0000) | 0.0000 [0.0000, 0.0002] | 0.4620 | 0.4620 |
+| G3 | ensemble_independent | 0 (0.0000) | 0.0000 [0.0000, 0.0002] | 0.0700 | 0.0700 |
+| G3 | ensemble_shared | 0 (0.0000) | 0.0000 [0.0000, 0.0002] | 0.4354 | 0.4354 |
+| G4 | ensemble_independent | 0 (0.0000) | 0.0000 [0.0000, 0.0002] | 0.0810 | 0.0810 |
+| G4 | ensemble_shared | 0 (0.0000) | 0.0000 [0.0000, 0.0002] | 0.4433 | 0.4433 |
+| G4c0.1 | ensemble_independent | 0 (0.0000) | 0.0000 [0.0000, 0.0002] | 0.0808 | 0.0808 |
+| G4c0.1 | ensemble_shared | 0 (0.0000) | 0.0000 [0.0000, 0.0002] | 0.4448 | 0.4448 |
+| G4c10 | ensemble_independent | 0 (0.0000) | 0.0000 [0.0000, 0.0002] | 0.0819 | 0.0819 |
+| G4c10 | ensemble_shared | 0 (0.0000) | 0.0000 [0.0000, 0.0002] | 0.4440 | 0.4440 |
+| G5 | ensemble_independent | 1,668 (0.0695) | 0.0324 [0.0302, 0.0347] | 0.0803 | 0.0515 |
+| G5 | ensemble_shared | 1,668 (0.0695) | 0.0324 [0.0302, 0.0347] | 0.3621 | 0.3543 |
+| G6 | ensemble_independent | 0 (0.0000) | 0.0000 [0.0000, 0.0002] | 0.0642 | 0.0642 |
+| G6 | ensemble_shared | 0 (0.0000) | 0.0000 [0.0000, 0.0002] | 0.4096 | 0.4096 |
+
+Zero spread occurs only in G5, and there only at high behaviour-policy noise and small samples. By cell, method 7:
+
+| eps | zero spread | zero spread and miss |
+|---|---|---|
+| 0 | 0.0000 | 0.0000 |
+| 0.25 | 0.0000 | 0.0000 |
+| 0.5 | 0.0000 | 0.0000 |
+| 0.75 | 0.0097 | 0.0003 |
+| 0.9 | 0.1220 | 0.0470 |
+| 1 | 0.2853 | 0.1472 |
+
+| n | zero spread | zero spread and miss |
+|---|---|---|
+| 50 | 0.2123 | 0.1103 |
+| 200 | 0.0647 | 0.0193 |
+| 1000 | 0.0010 | 0.0000 |
+| 5000 | 0.0000 | 0.0000 |
+
+On every zero-spread dataset the ensemble's estimated improvement is zero to within 1.9e-15 of the value range, so its bound is zero; the misses among them are the 778 datasets whose candidate is in fact worse than the behaviour policy, by at most 0.017 of the value range. Every zero-spread dataset has a certification half that missed a pair the candidate reaches, but so do 68% of all G5 datasets, which is why the split in Section 6 does not isolate this mechanism.
 
