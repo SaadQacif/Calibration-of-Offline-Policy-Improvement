@@ -1,7 +1,8 @@
 # The calibration suite
 
 The suite is the reusable part of this project. A certification method is written against one
-interface, run on the development families, and scored against exact truth: its bound-miss
+interface, run on the development families or on the held-out arms of the confirmatory study, and
+scored against exact truth: its bound-miss
 rate, false-improvement rate, power and calibration curve, cell by cell. The datasets,
 candidates and exact values are those of the study itself, so a number from the suite can be
 read against the study's tables. The module is `offcal.suite`; `scripts/run_suite.py` runs it
@@ -45,6 +46,11 @@ rows = evaluate(MyCertifier(), reps=1000, workers=4)
 summary = report(rows)
 ```
 
+The held-out arms are run the same way, with `--families G2 G3 G4 G4c0.1 G4c10 G5 G6` or
+`evaluate(MyCertifier(), families=offcal.suite.HELDOUT)`, for Track A certifiers. One call serves
+either the development families or the held-out arms, never both, because they are separate
+suites with separate versions.
+
 The default is every cell of F1, F2 and F3: six behaviour mixes
 $`\varepsilon \in \{0, 0.25, 0.5, 0.75, 0.9, 1\}`$, four sample sizes
 $`n \in \{50, 200, 1000, 5000\}`$, and $`R`$ datasets per cell, so 72,000 datasets at the study's
@@ -77,6 +83,12 @@ to ten decimals so that the last bits of a floating-point computation do not cha
 results with the same version were computed on the same problems, and `report` refuses rows from
 more than one version.
 
+The held-out suite's version, such as `1-h54b4e43a200d`, carries an `h` before a fingerprint built
+the same way from G2 and G5, the 50 draws of G3 and of G6, and the first draw of every cell of
+G4, G4c0.1 and G4c10. G4 draws a fresh MDP for every dataset, so its fingerprint samples each
+arm's generator once per cell rather than covering all 72,000 draws; the generator, its seed
+stream and the draw index of every dataset are fixed by the frozen runner.
+
 ## Reproducing the study's rows
 
 The suite draws each dataset from the study's seed for its family, cell and replicate, so every
@@ -84,11 +96,15 @@ method sees the study's datasets. A method's own randomness comes from a stream 
 position in the method list. With `position` set to the position the method has in the study
 (`offcal.certifiers.track_a_methods`), `evaluate` reproduces the study's rows for that method
 exactly; with the default position 0, deterministic methods still agree exactly and random ones
-agree in distribution.
+agree in distribution. On the held-out arms the same holds with the position a method has in
+`offcal.confirmatory.ALL_METHODS`, and `tests/test_suite_heldout.py` checks that the suite's rows
+equal the confirmatory runner's in every field.
 
 ## Scope
 
-The suite serves the development families only. The held-out families of the preregistration are
-refused by the runner until the preregistration is frozen, and the linear family L1 is not part of
-suite version 1. The data sheet in `docs/datasheet.md` describes the families, how they were made
+The held-out arms are served only with the `preregistration-v1.0` tag present and the frozen
+protocol files unchanged since it, as the confirmatory runner requires, so a shallow clone without
+tags is refused them. They are the study's test families: a method developed while looking at them
+has no unseen families left in this repository. The linear family L1 is not part of suite
+version 1. The data sheet in `docs/datasheet.md` describes the families, how they were made
 and what they are not suited for.

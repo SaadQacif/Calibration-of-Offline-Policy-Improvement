@@ -40,9 +40,11 @@ def test_report_refuses_mixed_versions():
         suite.report(rows)
 
 
-def test_suite_refuses_held_out_families():
-    with pytest.raises(ValueError, match="development families only"):
-        suite.evaluate(HCOPEStudentT(), families=["G2"], reps=1)
+def test_suite_refuses_unknown_and_mixed_families():
+    with pytest.raises(ValueError, match="unknown family"):
+        suite.evaluate(HCOPEStudentT(), families=["G9"], reps=1)
+    with pytest.raises(ValueError, match="separate suites"):
+        suite.evaluate(HCOPEStudentT(), families=["F1", "G2"], reps=1)
 
 
 def test_curve_counts_misses_per_delta():

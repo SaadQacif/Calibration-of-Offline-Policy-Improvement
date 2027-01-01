@@ -31,6 +31,8 @@ to its exact rate of 0.05, and stayed within the tolerance under priors ten time
 (0.028) and ten times too concentrated (0.054). The run took 72 CPU-hours of method time and no
 GPU time; `results/confirmatory.md` has every rate with its interval.
 
+![Confirmatory decisions](docs/figures/confirmatory.svg)
+
 ## Preliminary empirical results (development families, exploratory)
 
 On 72,000 datasets from three development families, at $`\delta = 0.05`$: the two HCOPE variants,

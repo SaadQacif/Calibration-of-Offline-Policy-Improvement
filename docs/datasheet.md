@@ -2,7 +2,8 @@
 
 This sheet follows the questions of Gebru et al. (2021), "Datasheets for Datasets", adapted to a
 suite of generated problems rather than collected data. It covers suite version 1 (`offcal.suite`,
-`docs/suite.md`).
+`docs/suite.md`), which has two parts with separate versions: the development suite on F1 to F3
+and the held-out suite on the seven arms of the confirmatory study.
 
 ## Motivation
 
@@ -32,6 +33,17 @@ quantities that go with each dataset are the true improvement $`\Delta`$ of the 
 the coverage $`C^*`$ of the cell and $`C(\pi_c)`$ of the candidate, the value range, and whether
 the certification half of the data missed a state-action pair the candidate reaches.
 
+The held-out suite has the same grid of six behaviour mixes, four sample sizes and 1,000
+replicates per cell, on seven arms (`PREREGISTRATION.md` §3). G2 is river swim with six states.
+G3 is 50 sparse random MDPs with 30 states, 3 actions, 3 successors per pair and
+$`\mathrm{Beta}(2, 5)`$ rewards, each shared by 20 replicates of a cell. G4 draws a fresh MDP with
+15 states and 3 actions for every dataset, with every transition distribution drawn from
+$`\mathrm{Dirichlet}(\mathbf{1})`$, the prior of the posterior bound; G4c0.1 and G4c10 use the
+same draw indices with concentrations 0.1 and 10. G5 is an 8 by 8 two-room gridworld with a
+one-cell door. G6 is 50 sparse MDPs with 50 states, 5 actions, 2 successors per pair and rewards
+uniform on $`[-1, 1]`$. This gives 168,000 datasets. Their coverage differs from the development
+families': every dataset of G5 has low coverage, against 3,600 of the 24,000 of G3.
+
 Nothing in the suite describes people. There is no personal, sensitive or confidential
 information, and nothing that needs consent.
 
@@ -57,14 +69,16 @@ an ablation and not part of the suite.
 The suite is meant for measuring the calibration of lower confidence bounds on policy improvement
 in tabular problems, for comparing such methods on identical datasets, and for testing a new
 method's implementation against exact truth before it is used elsewhere. It has been used for the
-development study of this repository (`docs/development_study.md`).
+development study of this repository (`docs/development_study.md`), and its held-out part is the
+confirmatory study (`docs/confirmatory_study.md`).
 
 It is not suited for ranking methods by how much they improve a policy, because the candidate is
 fixed by a shared rule; for claims about function approximation or continuous states, which the
 tabular families cannot speak to (the linear family L1 is a first step and is not part of
 version 1); or for tuning a method and then reporting its calibration on the same suite, which
-would make the reported rate optimistic. A method tuned on these families should be evaluated on
-families it has not seen, as the preregistered study does with its held-out families.
+would make the reported rate optimistic. A method tuned on the development families should be evaluated on
+the held-out suite, once, and a method tuned on the held-out suite has no unseen families left in
+this repository: its held-out numbers are then development numbers.
 
 ## Distribution
 

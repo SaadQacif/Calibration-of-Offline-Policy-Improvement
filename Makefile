@@ -124,6 +124,7 @@ verify-protocol:
 reproduce-confirmatory:
 	$(PY) scripts/run_confirmatory.py $(RAW) $(WORKERS)
 	$(PY) scripts/confirmatory_report.py $(RAW) > results/confirmatory.md
+	$(PY) scripts/confirmatory_figure.py $(RAW)
 
 # the paper: number macros and tables from the raw results, then LaTeX
 paper: figures
@@ -136,7 +137,7 @@ manifest:
 		$(RAW)/diag_l1_prior.csv results/l1_prior.md \
 		$(RAW)/diag_posterior_399.csv results/posterior_draws.md results/confirmatory_oc.md \
 		$(RAW)/ext_ensemble_calibrated_L1.retimed.csv $(REH) \
-		$(CONF) results/confirmatory.md
+		$(CONF) results/confirmatory.md docs/figures/confirmatory.svg
 
 check:
 	$(PY) scripts/manifest.py --check
