@@ -1,0 +1,6 @@
+Calibration of Offline Policy Improvement
+Copyright 2026 Saad Qacif
+
+This product includes a test fixture derived from the public SPIBB code of Laroche,
+Trichelair and Tachet des Combes (2019), distributed under the MIT License; see
+tests/fixtures/spibb_gridworld/LICENSE.

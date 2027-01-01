@@ -7,7 +7,7 @@ name = "offcal"
 version = "0.0.1"
 description = "Calibration of offline policy-improvement claims against exact ground truth"
 readme = "README.md"
-license = { text = "MIT" }
+license = { text = "Apache-2.0" }
 authors = [{ name = "Saad Qacif" }]
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "scipy>=1.11"]
