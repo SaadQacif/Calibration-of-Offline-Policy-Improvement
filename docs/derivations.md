@@ -178,6 +178,84 @@ all of it, on MDPs with $`S = 4`$, $`A = 2`$ and $`H = 8`$ drawn from the method
 $`n = 12`$ trajectories. Over 3,000 datasets the miss rate $`\Pr(\Delta < \hat L)`$ was 0.045,
 against an exact 0.05, within 1.2 standard errors.
 
+### 1.6 The horizon, the conditions for equality and randomised candidates
+
+**Two objectives.** The study's target is the finite-horizon discounted value
+
+```math
+J_H(\pi) = \mathbb{E}_\pi\Bigl[\sum_{t=0}^{H-1} \gamma^t R_t\Bigr],
+```
+
+with $`H = 50`$ and $`\gamma = 0.9`$ in every confirmatory family, computed by $`H`$ steps of
+backward induction. Every $`\Delta`$ in this document and every miss in the study is defined with
+$`J_H`$, and every trajectory in the data has exactly $`H`$ steps, so the estimators and the truth
+target the same quantity. The infinite-horizon value
+$`J_\infty(\pi) = \mathbb{E}_\pi[\sum_{t=0}^{\infty} \gamma^t R_t]`$ enters in one place only: the
+reference policy $`\pi^*`$ that defines the coverage $`C^*`$ (and, through the softmax of the same
+$`Q^*`$, the reference policy of the families other than G4) is the greedy policy of the
+infinite-horizon discounted $`Q^*`$ when $`\gamma < 1`$ (`coverage.optimal_q`). It is a fixed,
+stationary comparator for coverage and is not, in general, the stationary maximiser of $`J_H`$.
+`tests/test_posthoc_theory.py::test_reference_policy_differs_from_the_finite_horizon_optimum`
+records a two-state example: state 0 pays 0.6 and stays under one action and pays 0 and moves to an
+absorbing state paying 1 under the other. With $`\gamma = 0.9`$ the discounted $`Q^*`$ prefers to
+move ($`9`$ against $`6`$), so $`\pi^*`$ moves, while with $`H = 2`$ staying is optimal:
+$`J_2(\pi^*) = 0.9 < 1.14`$. The shared candidate is also built from the infinite-horizon
+discounted values of the fitted model. Neither choice affects any guarantee: Propositions 1 to 6
+hold for any measurable candidate, and $`C^*`$ is a method-independent description of the data,
+not part of any method.
+
+**When equality holds.** Proposition 2 gives $`\Pr(\Delta < \hat L) \le k/(M+1)`$ under (A1) to
+(A4) and $`k = \lfloor \delta(M+1) \rfloor \ge 1`$. The inequality becomes the equality
+$`\Pr(\Delta < \hat L) = k/(M+1)`$ when, in addition, the posterior law of $`\Delta(\cdot, D)`$ is
+atomless for almost every $`D`$, which by Proposition 6 holds when the posterior is a product of
+Dirichlet laws with positive parameters and $`\Delta(\cdot, D)`$ is not constant. Proposition 7
+shows that in the matched arm G4 non-constancy holds almost surely. The equality then holds for the
+prior-averaged rate, and for the rate conditional on any event defined by $`D`$ alone, but not for
+the rate at a fixed MDP, about which Proposition 2 says nothing.
+
+**Proposition 7 (non-constancy in the matched arm).** Let $`S \ge 2`$, $`A \ge 2`$, $`\rho_0`$
+uniform, rewards $`R \in [0,1]^{S \times A}`$ with a density, a behaviour policy
+$`\pi_b = (1-\varepsilon)\pi_{\mathrm{ref}} + \varepsilon\,\mathrm{uniform}`$ with each
+$`\pi_{\mathrm{ref}}(\cdot \mid s)`$ drawn from a law with a density on the open simplex,
+independently of $`R`$, and a candidate $`\pi_c = c(D)`$ taking values in a finite set
+$`\mathcal{C}`$ of policies that does not depend on $`R`$ or $`\pi_b`$ (deterministic policies with
+uniform splitting of ties form such a set). Then
+$`\Pr\bigl(\theta \mapsto \Delta(\theta, D)\ \text{is constant on}\ \Theta\bigr) = 0`$.
+
+*Proof.* Write $`g_\pi(s) = \sum_a (\pi - \pi_b)(a \mid s) R(s, a)`$ and
+$`c_H = \sum_{t<H} \gamma^t`$. $`\Delta(\cdot, D)`$ is a polynomial, hence continuous, on the closed
+set $`\Theta`$, so if it is constant on $`\Theta`$ it takes the same value at the two kinds of
+vertex kernel below. Under the kernel $`\theta^{\circ}`$ in which every state loops to itself,
+$`\Delta(\theta^{\circ}, D) = c_H\, \rho_0^\top g_{\pi_c}`$. Under the kernel $`\theta^{s^*}`$ in
+which every pair moves to $`s^*`$, $`\Delta(\theta^{s^*}, D) = \rho_0^\top g_{\pi_c} + (c_H - 1)\,
+g_{\pi_c}(s^*)`$. Equality for every $`s^*`$ forces $`(c_H - 1)(\rho_0^\top g_{\pi_c} -
+g_{\pi_c}(s^*)) = 0`$, and since $`c_H > 1`$ and $`\rho_0`$ is uniform, $`g_{\pi_c}(s) =
+g_{\pi_c}(s')`$ for all $`s, s'`$. Hence the event of constancy is contained in
+$`B = \bigcup_{\pi \in \mathcal{C}} \bigcap_{s, s'} \{g_\pi(s) = g_\pi(s')\}`$, which does not
+involve $`D`$. Fix $`\pi \in \mathcal{C}`$ and two states $`s \ne s'`$. Given $`\pi_b`$,
+$`g_\pi(s) - g_\pi(s')`$ is a linear form in the coordinates $`R(s, \cdot)`$ and $`R(s', \cdot)`$
+with coefficient vectors $`(\pi - \pi_b)(\cdot \mid s)`$ and $`-(\pi - \pi_b)(\cdot \mid s')`$.
+Both vanish only if $`\pi_b(\cdot \mid s) = \pi(\cdot \mid s)`$, an event of probability zero
+because $`\pi_b(\cdot \mid s)`$ has a density and $`\pi(\cdot \mid s)`$ is one of finitely many
+vectors. Otherwise the form is non-zero and its zero set has probability zero under the density of
+$`R`$, which is independent of $`\pi_b`$. A finite union of null events is null, so
+$`\Pr(B) = 0`$. $`\blacksquare`$
+
+G4 meets every condition: 15 states, 3 actions, uniform $`\rho_0`$, rewards uniform on
+$`[0,1]`$, $`\pi_{\mathrm{ref}}(\cdot \mid s) \sim \mathrm{Dirichlet}(1,1,1)`$ from a separate
+stream, and a deterministic candidate with uniform tie splitting. The two closed forms in the
+proof are checked against exact evaluation in
+`tests/test_posthoc_theory.py::test_improvement_at_the_two_vertex_kernels_has_the_stated_closed_form`.
+In floating point, ties could still arise by rounding; the check cited under Proposition 6 found
+none among 1,999 draws.
+
+**Randomised candidates.** If the candidate is $`c(D, U)`$ with $`U`$ independent of
+$`\theta`$, of the posterior draws and of $`D`$, condition on $`(D, U)`$ instead of $`D`$: the
+true $`\theta`$ and the draws remain conditionally independent with law $`\Pi(\cdot \mid D)`$,
+because $`U`$ carries no information about $`\theta`$, so Lemma 1 applies as before and
+Propositions 1, 2 and 6 hold unchanged. What is excluded is a candidate that depends on the true
+$`\theta`$ or on the posterior draws used for the bound.
+
 ## 2. Selection bias: a valid bound applied to a candidate chosen on the same data
 
 This section is theory step T1 of the roadmap. It explains why Track A certifies on a split the
@@ -420,6 +498,57 @@ $`R = 1{,}000`$ datasets (`scripts/t2_operating_characteristics.py`, 200 simulat
 300 bootstrap resamples, 1,000 simulations for statement 3). Each statement is reported as holding,
 failing or not assessable, with its statistic, and a failed statement is reported as failed.
 
+### 3.4 Dependence, zero spread and the limits of inflation
+
+Proposition 4 assumes that the error of the ensemble mean is Gaussian and independent of the
+spread. Without these assumptions the miss rate of the bound $`L_c = \bar Z - c\, z_{1-\delta} S`$,
+where $`c \ge 1`$ inflates the spread, still has the representation
+
+```math
+\mathrm{BMR}(c) = \Pr\bigl(A > c\, z_{1-\delta} S\bigr) = \mathbb{E}\bigl[\Pr(A > c\, z_{1-\delta} S \mid S)\bigr],
+```
+
+and when $`A`$ given $`S`$ is $`N(\mu(S), \sigma^2(S))`$ it equals
+$`\mathbb{E}[\bar\Phi((c\, z_{1-\delta} S - \mu(S)) / \sigma(S))]`$. Dependence enters through
+$`\mu(\cdot)`$ and $`\sigma(\cdot)`$: if the datasets with small spread are those whose error is
+large, as when every member shares the same gap in the data, the miss rate exceeds its value under
+independence with the same marginal laws. One consequence holds without any distributional
+assumption.
+
+**Proposition 8 (limits of variance inflation).** $`\mathrm{BMR}(c)`$ is non-increasing in $`c`$
+and
+
+```math
+\lim_{c \to \infty} \mathrm{BMR}(c) = \Pr(S = 0,\ A > 0).
+```
+
+Hence some finite inflation brings the miss rate to at most $`\delta`$ if
+$`\Pr(S = 0, A > 0) < \delta`$, and none does if $`\Pr(S = 0, A > 0) > \delta`$.
+
+*Proof.* Since $`S \ge 0`$, the events $`\{A > c\, z_{1-\delta} S\}`$ decrease as $`c`$ grows,
+and their intersection over $`c`$ is $`\{S = 0, A > 0\}`$: if $`S > 0`$ the inequality fails for
+large $`c`$, and if $`S = 0`$ it reads $`A > 0`$. Continuity of probability from above gives the
+limit, and monotonicity gives the rest. $`\blacksquare`$
+
+A zero spread with a positive error occurs when every member of the ensemble sees the same data on
+the pairs that decide the candidate's value, for example when the shared bootstrap targets of
+method 8 make the members agree, or when no resample contains a pair that the candidate relies on
+and all members fill it in the same way. `tests/test_posthoc_theory.py` checks Proposition 8 on a
+mixture in which 8% of datasets have zero spread and a positive error: the miss rate falls with
+$`c`$ but stays above 0.05 for every inflation, tending to 0.08. Proposition 4 fitted to the
+pooled moments of such a mixture predicts a rate that inflation can drive to zero, which is the
+explicit counterexample to its Gaussian and independence assumptions. Finite-ensemble effects are
+the subject of Corollary 4: even with exact bootstrap members and no dependence, ten members give
+$`0.076`$ at a nominal $`0.05`$.
+
+In the confirmatory data (post hoc, `results/posthoc.md`, Section 6), datasets whose certification
+half missed a pair that the candidate reaches did not miss more often under method 7 than the
+others, so the zero-spread mechanism is not the source of the observed excess there. The observed
+low-coverage rates of method 7, 0.067 to 0.092, and its adequate-coverage rates, 0.055 to 0.078,
+are of the size that Corollary 4's finite-ensemble term alone predicts (0.076), which makes the
+finite number of members the leading candidate explanation; this is an interpretation of
+descriptive results, not a tested claim.
+
 ## 4. The posterior bound under a misspecified prior
 
 This section is theory step T3 of the roadmap: a bound on the miss rate of the posterior method
@@ -586,7 +715,10 @@ concern.
 **Multiplicity.** Investigation I takes five family classifications, each with one-sided error
 at most 0.025 at the tolerance, and decides by a majority rule, so its probability of a wrong
 verdict at the tolerance is below 0.0005; its secondary decision I-b, on method 12, takes three and
-decides by two of three, which gives 0.002 (`results/confirmatory_oc.md`).
+decides by two of three, which gives 0.002 (`results/confirmatory_oc.md`). These figures assume
+the same true rate in every family; under the composite null, with families on both sides of the
+tolerance, the worst case is larger (about 0.073 and 0.049), and Section 8 gives a procedure that
+holds in every case and applies it post hoc.
 Investigation II has two parts with separate verdicts, II-a (one equivalence test) and II-b (two
 one-sided tests, rejected if either fails), so II-b's probability of a wrong rejection, when both
 arms lie at 0.10, is at most 0.05. No other comparison decides anything, and every other interval
@@ -621,6 +753,79 @@ impossibility.
 | Exact coverage $`C^*`$ | the low-coverage sets | `exact.concentrability`, `scripts/heldout_coverage.py` | `test_exact.py::test_concentrability_known_values`, `test_heldout_coverage.py::test_g4_low_coverage_set_uses_the_draws_the_datasets_use` |
 | Hoeffding (1956), heterogeneous trials | every decision rule | `scripts/confirmatory_oc.py`, `scripts/confirmatory_report.py` | `test_confirmatory_theory.py::test_heterogeneous_trials_err_no_more_than_the_binomial` |
 | The confirmatory runner reproduces the development pipeline | every result | `confirmatory.run_dataset` | `test_confirmatory.py::test_runner_matches_the_development_runner` |
+| $`J_H`$ against $`J_\infty`$: the reference policy of $`C^*`$ is the greedy policy of the discounted $`Q^*`$ | coverage, reference policies | `coverage.optimal_q`, `exact.optimal_q_finite` | `test_posthoc_theory.py::test_reference_policy_differs_from_the_finite_horizon_optimum`, `test_posthoc_theory.py::test_the_two_agree_once_the_horizon_is_long` |
+| Proposition 7, non-constancy in the matched arm | equality in II-a | Section 1.6 | `test_posthoc_theory.py::test_improvement_at_the_two_vertex_kernels_has_the_stated_closed_form` |
+| Proposition 8, limits of variance inflation | interpretation of Investigation I | Section 3.4 | `test_posthoc_theory.py::test_inflation_cannot_push_the_miss_rate_below_the_zero_spread_mass` |
+| Composite nulls of the majority rule; Proposition 9, partial conjunction (post hoc) | reanalysis of I and I-b | `scripts/posthoc_analyses.py` | `test_posthoc_theory.py::test_majority_rule_can_exceed_its_equal_rate_error_under_a_composite_null`, `test_posthoc_theory.py::test_partial_conjunction_keeps_its_level_under_the_same_composite_null` |
+
+**Status of each result.** The rank argument of Lemma 1 is the one behind simulation-based
+calibration of Bayesian software (Cook, Gelman and Rubin, 2006; Talts et al., 2018), and
+Propositions 1 and 2 are its direct application to a posterior lower bound; their contribution
+here is the statement of the conditions, including the independence of the behaviour policy and
+the role of the candidate split, under which it applies to offline policy improvement.
+Proposition 3(a) is a union bound; parts (b) and (c) are derived for this study. Proposition 4
+uses the standard noncentral $`t`$ distribution; its use to describe an ensemble lower bound, and
+Corollary 4 with the correlated-member form, are derived for this study. Proposition 5 is a
+standard coupling argument applied to posterior order statistics. Proposition 6 combines the
+zero-set lemma for polynomials (Mityagin, 2015) with absolute continuity of the Dirichlet law;
+Proposition 7 and Proposition 8 are derived for this study. Proposition 9 is the Bonferroni
+partial-conjunction test of Benjamini and Heller (2008). Hoeffding's (1956) theorem on
+heterogeneous trials is used as stated. None of these results has an independent review; the
+numerical checks in the table above test their consequences, not their proofs.
+
+## 8. Post hoc: composite nulls and partial conjunction
+
+This section was written after the confirmatory results were seen. It corrects a statement about
+the multiplicity of Investigation I in Section 6 and in the preregistration, gives a procedure
+that is valid without the assumption behind that statement, and applies it to the recorded
+results. The preregistered decisions are unchanged and remain those reported in
+`results/confirmatory.md`; the reanalysis is reported separately as post hoc.
+
+**What the operating characteristic assumed.** The error probability "below 0.0005" that Section 6
+and `results/confirmatory_oc.md` give for Investigation I is computed with the same true miss rate
+in every family. The verdict "rejected" claims that at least three of the five families have a
+mean miss rate below 0.10. Its null is composite: it holds whenever at most two families are
+below, whatever the others' rates. In the least favourable case two families lie far below 0.10,
+so that each is classified below with probability close to one, and three lie at 0.10, each
+classified below with probability at most 0.025 by the one-sided level of its Clopper-Pearson
+interval. The rule then errs when any of the three is classified below, with probability up to
+$`1 - 0.975^3 \approx 0.073`$, not 0.0005. For I-b (two of three) the same argument gives
+$`1 - 0.975^2 \approx 0.049`$. `tests/test_posthoc_theory.py` reproduces the first figure by
+simulation.
+
+**Valid per-family p-values.** For a family with $`N`$ datasets and $`K`$ misses, let the null be
+that the mean miss probability $`\bar p`$ of its datasets is at least $`\tau = 0.10`$, and set
+$`p = F_{\mathrm{Bin}(N,\tau)}(K)`$ if $`K \le N\tau - 1`$ and $`p = 1`$ otherwise. Under the
+null, for every $`u`$, $`\Pr(p \le u) \le u`$: the event $`\{p \le u\}`$ is $`\{K \le k_u\}`$ for
+the largest $`k_u \le N\tau - 1`$ with $`F_{\mathrm{Bin}(N,\tau)}(k_u) \le u`$, and by Hoeffding's
+theorem (Section 6), since $`k_u \le N\bar p - 1`$, $`\Pr(K \le k_u) \le
+F_{\mathrm{Bin}(N,\bar p)}(k_u) \le F_{\mathrm{Bin}(N,\tau)}(k_u) \le u`$, the middle step because
+binomial distribution functions decrease in the success probability. The p-value for the
+opposite claim is symmetric.
+
+**Proposition 9 (partial conjunction; Benjamini and Heller, 2008).** Let $`p_1, \dots, p_m`$ be
+valid p-values for nulls $`H_1, \dots, H_m`$, with no assumption on their dependence, and let
+$`p_{(1)} \le \dots \le p_{(m)}`$. For $`1 \le r \le m`$, the p-value
+$`p^{r/m} = \min\{1, (m - r + 1)\, p_{(r)}\}`$ for the claim "at least $`r`$ of the nulls are false"
+satisfies $`\Pr(p^{r/m} \le \alpha) \le \alpha`$ whenever at most $`r - 1`$ nulls are false.
+
+*Proof.* If at most $`r - 1`$ nulls are false, choose a set $`T`$ of $`m - r + 1`$ true nulls. At
+least $`r`$ of the p-values are at most $`p_{(r)}`$, and $`r + (m - r + 1) > m`$, so some
+$`i \in T`$ has $`p_i \le p_{(r)}`$. Hence $`\Pr((m - r + 1) p_{(r)} \le \alpha) \le
+\Pr(\min_{i \in T} p_i \le \alpha / (m - r + 1)) \le \sum_{i \in T} \alpha/(m - r + 1) = \alpha`$.
+$`\blacksquare`$
+
+This is a standard result; its use here is new only in its application to the family-level
+decisions of this study. **Application** (post hoc, `scripts/posthoc_analyses.py`,
+`results/posthoc.md`, Section 1). For Investigation I, with $`m = 5`$, $`r = 3`$ and the claim
+"below 0.10", the per-family p-values are $`5.0 \times 10^{-4}`$ (G2), $`3.3 \times 10^{-6}`$ (G3),
+$`3.9 \times 10^{-3}`$ (G4), $`4.9 \times 10^{-26}`$ (G5) and $`2.1 \times 10^{-54}`$ (G6), and
+$`p^{3/5} = 3 \times 3.3 \times 10^{-6} = 9.8 \times 10^{-6}`$. For I-b, with $`m = 3`$ and
+$`r = 2`$, $`p^{2/3} = 5.5 \times 10^{-61}`$. At level 0.05 both claims are accepted, the same
+verdicts as the preregistered rules, now with an error guarantee that holds under every
+configuration of the families' rates. Investigation II-b needs no correction: "both arms pass" is
+an intersection-union test, whose level is that of each component test. The test of II-a is a
+single equivalence test.
 
 ## Change log
 
@@ -636,3 +841,9 @@ prior: Proposition 5) were added.
 On 2026-12-30 the assumption (A2) was stated in full, Section 5 was added, and for the
 confirmatory protocol Section 6 (Proposition 6, heterogeneous trials, the population of each
 family, multiplicity) and Section 7 (statements, code and tests) were added.
+
+On 2027-01-01, after the confirmatory results, Section 1.6 (the two objectives, the conditions for
+equality, Proposition 7 and randomised candidates), Section 3.4 (Proposition 8) and Section 8 (the
+composite null of the majority rule and Proposition 9, with the post hoc reanalysis) were added,
+and the status of each result was stated in Section 7. The multiplicity paragraph of Section 6
+now points to Section 8; the preregistration itself is unchanged.
