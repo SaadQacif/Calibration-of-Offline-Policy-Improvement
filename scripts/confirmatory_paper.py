@@ -77,6 +77,8 @@ def main(raw: Path) -> None:
     mac["confImin"], mac["confImax"] = f"{min(seven.values()):.3f}", f"{max(seven.values()):.3f}"
     mac["confIfactormin"] = f"{min(seven.values()) / 0.05:.1f}"
     mac["confIfactormax"] = f"{max(seven.values()) / 0.05:.1f}"
+    seven_cal = [seven[f] for f in cf.CALIBRATED_ARMS]
+    mac["confIcalmin"], mac["confIcalmax"] = f"{min(seven_cal):.3f}", f"{max(seven_cal):.3f}"
     mac["confIbmin"] = f"{min(twelve.values()):.3f}"
     mac["confIbmax"] = f"{max(twelve.values()):.3f}"
     loss = [power(f, "ensemble_independent", True) - power(f, cf.CALIBRATED, True)
