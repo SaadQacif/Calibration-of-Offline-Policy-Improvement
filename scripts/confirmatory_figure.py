@@ -81,11 +81,10 @@ def main(raw: Path) -> None:
     b.axhspan(0.04, 0.06, color="#2ca02c", alpha=0.12, lw=0, label="equivalence margin")
     b.errorbar(range(3), [y[0] for y in ys], yerr=[[y[1] for y in ys], [y[2] for y in ys]],
                fmt="s", color="#2ca02c", ms=4, capsize=2)
-    b.set_xticks(range(3), ["prior 10x\ntoo diffuse", "matched\nprior",
-                            "prior 10x\ntoo concentrated"])
+    b.set_xticks(range(3), ["true α = 0.1", "true α = 1", "true α = 10"])
     b.set_ylim(0, 0.12)
     b.set_ylabel("bound-miss rate, all datasets")
-    b.set_title("Investigation II, posterior bound")
+    b.set_title("Investigation II, posterior bound\n(prior assumes α = 1)")
     b.legend(fontsize=7, frameon=False, loc="upper left")
     fig.tight_layout()
     save(fig, "confirmatory.svg")

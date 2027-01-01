@@ -82,7 +82,7 @@ this repository: its held-out numbers are then development numbers.
 
 ## Distribution
 
-The suite is distributed as code, with the repository, under the MIT licence. There are no data
+The suite is distributed as code, with the repository, under the Apache License 2.0. There are no data
 files to distribute.
 
 ## Maintenance

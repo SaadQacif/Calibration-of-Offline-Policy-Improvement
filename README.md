@@ -20,16 +20,19 @@ and sample size.
 
 ## Confirmatory results
 
-On 168,000 held-out datasets at $`\delta = 0.05`$, with 865,564 method results and no failures,
-the four preregistered decisions came out as follows. The ensemble with independent bootstrap
-targets missed above the nominal 0.05 but below the tolerance of 0.10 on the low-coverage datasets
-of all five families (from 0.067 on G6 to 0.092 on G2), so the hypothesis that it exceeds 0.10
-there is rejected. Simulation-based calibration of that ensemble brought its low-coverage miss rate
-below 0.05 on G2, G3 and G4 (0.043 to 0.048), at a loss of 0.015 to 0.092 in power. The Dirichlet
-posterior bound missed in 0.0513 [0.0486, 0.0542] of datasets drawn from its own prior, equivalent
-to its exact rate of 0.05, and stayed within the tolerance under priors ten times too diffuse
-(0.028) and ten times too concentrated (0.054). The run took 72 CPU-hours of method time and no
-GPU time; `results/confirmatory.md` has every rate with its interval.
+On 168,000 held-out datasets at $`\delta = 0.05`$, with 865,564 method results and no failures, the
+four preregistered decisions came out as follows. The ensemble with independent bootstrap targets
+missed above the nominal 0.05 but below the tolerance of 0.10 on the low-coverage datasets of all
+five families (from 0.067 on G6 to 0.092 on G2), so the hypothesis that it exceeds 0.10 there is
+rejected. Simulation-based calibration of that ensemble brought its observed low-coverage miss rate
+to 0.043 to 0.048 on G2, G3 and G4, within the tolerance, at a loss of 0.015 to 0.092 in power; its
+interval lies wholly below 0.05 only on G4, and the method has no finite-sample guarantee. The
+Dirichlet posterior bound missed in 0.0513 [0.0486, 0.0542] of datasets drawn from its own prior,
+equivalent to its exact rate of 0.05, a rate that holds on average over that prior rather than for
+each fixed MDP. It stayed within the tolerance when the true Dirichlet concentration was a tenth of
+the assumed one (0.028) and when it was ten times the assumed one (0.054). The run took 72
+CPU-hours of method time and no GPU time; `results/confirmatory.md` has every rate with its
+interval.
 
 ![Confirmatory decisions](docs/figures/confirmatory.svg)
 
@@ -74,17 +77,21 @@ level and sample size, and the posterior bound missed in 11.2% of datasets.
 ```bash
 python -m pip install -r requirements-lock.txt
 python -m pip install -e . --no-deps
-make test        # lint, types, tests
-make reproduce   # tests, the development study from its seeds (about 2.5 hours on 4 cores),
-                 # tables and figures, then a check against results/MANIFEST.sha256
+make verify                 # lint, types, tests and the frozen-protocol check (minutes)
+make reproduce-tables       # every table, figure and the paper from the raw results in
+                            # results/raw, with no simulation (minutes), checked against the manifest
+make verify-confirmatory    # every confirmatory part's marker and execution commit
+make reproduce-dev          # the development results from their seeds (main study about 2.5 hours
+                            # on 4 cores; with the linear family, ablations and extensions about 30)
+make reproduce-confirmatory # the confirmatory study under the frozen protocol (72 CPU-hours)
+make reproduce              # all of the above from the seeds
 ```
 
-The remaining development runs can be made on a GPU in a Kaggle notebook, from the repository
-uploaded as a private dataset, resuming across sessions: see `kaggle/README.md`.
-
 Raw results are not committed. `results/MANIFEST.sha256` holds canonical digests of the raw files
-(timings dropped, nine significant digits), so a regenerated run can be checked against the one
-reported here.
+(timings dropped, nine significant digits), so a regenerated run, or a downloaded copy of the raw
+results placed in `results/raw`, can be checked against the one reported here. The remaining
+development runs can be made on a GPU in a Kaggle notebook, from the repository uploaded as a
+private dataset, resuming across sessions: see `kaggle/README.md`.
 
 ## Experimental protocol and reporting standards
 
@@ -97,4 +104,5 @@ code and recorded seeds.
 
 ## Licence
 
-MIT (see `LICENSE`).
+Apache License 2.0 (see `LICENSE` and `NOTICE`). The SPIBB gridworld fixture in
+`tests/fixtures/spibb_gridworld/` is derived from third-party code and keeps its MIT licence.
