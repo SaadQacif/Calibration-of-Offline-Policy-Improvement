@@ -35,7 +35,12 @@ only on G4, and the method has no finite-sample guarantee. The Dirichlet posteri
 0.05, which holds on average over that prior rather than for each fixed MDP. It stayed within the
 tolerance when the true Dirichlet concentration was a tenth of the assumed one (0.028) and when it
 was ten times the assumed one (0.054). The run took 72 CPU-hours of method time and no GPU time;
-`results/confirmatory.md` has every rate with its interval.
+`results/confirmatory.md` has every rate with its interval. Post hoc analyses
+(`results/posthoc.md`), labelled as such, confirm both ensemble verdicts with a partial-conjunction
+test that is valid when the families' rates differ, and show that on these families most misses
+overstate a real improvement rather than certify a policy that does not improve. A prespecified
+subset of 42 confirmatory datasets is recomputed from its seeds in continuous integration and
+matches the recorded rows.
 
 ![Confirmatory decisions](docs/figures/confirmatory.svg)
 
@@ -62,6 +67,7 @@ size, and the posterior bound missed in 11.2% of datasets.
 |---|---|
 | `PREREGISTRATION.md` | The confirmatory protocol v1.0: question, arms, methods, decision rules with their operating characteristics, inference, execution |
 | `docs/confirmatory_study.md`, `results/confirmatory.md` | Results of the confirmatory study: the four decisions, every miss rate and power with its interval, execution and checks |
+| `results/posthoc.md`, `scripts/posthoc_analyses.py` | Post hoc analyses of the confirmatory results: partial-conjunction reanalysis, decision-level metrics, calibration at four levels, paired comparisons, heterogeneity |
 | `docs/SCOPE_REFINEMENT.md`, `docs/archive/` | How the confirmatory programme was refined, and the earlier draft v0.18 under which the development study ran |
 | `docs/derivations.md` | Proofs: calibration of the posterior bound (exact at finite $`M`$), selection bias, the ensemble's miss rate, the posterior under a misspecified prior, the facts the confirmatory rules rely on; each with a numerical check, and a table from each statement to its code and tests |
 | `docs/development_study.md` | The development study: tables, figures, the scored theory prediction and its diagnostics |

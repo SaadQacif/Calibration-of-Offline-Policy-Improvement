@@ -22,6 +22,8 @@ def _numbers(text: str) -> list[str]:
 def _sources() -> list[Decimal]:
     text = (ROOT / "results/confirmatory.md").read_text()
     text += (ROOT / "paper/generated/confirmatory.tex").read_text()
+    text += (ROOT / "results/posthoc.md").read_text()
+    text += (ROOT / "paper/generated/posthoc.tex").read_text()
     return [Decimal(x) for x in _numbers(text)]
 
 
