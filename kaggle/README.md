@@ -1,6 +1,9 @@
-# Running the remaining parts on Kaggle
+# Optional GPU workflow for the development parts (archived)
 
-`rl_a_gpu_runs.ipynb` runs the parts of the development study that are still missing
+This workflow is optional and archived: every part it covers has been computed, and the results
+reported in the repository do not depend on it. It is kept because it is one of the two ways the
+development parts were produced, and because it reruns them on a GPU if wanted.
+`rl_a_gpu_runs.ipynb` runs the parts of the development study listed in
 (`offcal.parts.REMAINING`: the linear family L1 at five behaviour mixes, the eighteen ablation
 parts and the calibrated ensemble on four families). Random draws are made on the CPU exactly as
 in the CPU runs, and a check of the GPU path against finished CPU results runs first

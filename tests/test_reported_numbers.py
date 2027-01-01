@@ -34,7 +34,7 @@ def _matches(x: str, pool: list[Decimal]) -> bool:
 
 def _readme_section() -> str:
     s = (ROOT / "README.md").read_text()
-    return s[s.index("## Confirmatory results"):s.index("## Preliminary empirical results")]
+    return s[s.index("## Confirmatory results"):s.index("## Development-phase investigations")]
 
 
 def test_quoted_numbers_come_from_generated_results():

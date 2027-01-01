@@ -2,7 +2,8 @@
 
 One working session per step. Each step ends with tests passing and its "done when" check met.
 
-**End product: a benchmark article.** Its main result is the preregistered confirmatory study
+**Research deliverables: a statistical calibration study and a reusable evaluation framework.**
+The main result is the preregistered confirmatory study
 (protocol v1.0, Investigations I and II), which replaced the draft hypotheses H1 to H3 as
 `docs/SCOPE_REFINEMENT.md` explains. Its reusable part is the benchmark itself: the MDP families with exact values, one
 interface that every certification method plugs into, and the report of false-improvement rate,
@@ -48,4 +49,4 @@ is marked so in the preregistration's change log. Theory steps (T) run alongside
 | 14 | Continuous-phase addendum (H4), then the Minari study | Addendum frozen before any run. Outside the confirmatory scope (`docs/SCOPE_REFINEMENT.md`); not started |
 | 15 | Reusable calibration benchmark: plug in a certifier, get FIR, power and calibration curves against exact truth; versioned family specifications (a change to any family changes the suite version); a datasheet for the suite | Documented API with an example certifier; the suite version is recorded in every result file. Done 2026-12-27 on the development families: `offcal.suite`, `docs/suite.md`, `docs/datasheet.md`, `examples/plugin_certifier.py`. The held-out arms joined on 2027-01-01 as a second suite with its own version, whose rows equal the confirmatory runner's |
 | 16 | One-command reproduction: pinned environment, `make reproduce` from seeds to every figure, hashed result files, property-based tests for the exact core | A clean machine reproduces every figure. Done 2026-12-27: `Makefile`, `requirements-lock.txt`, `results/MANIFEST.sha256` with canonical digests, figures without dates; a small study run pinned by digest reproduces in CI on another machine |
-| 17 | Write-up (short paper) and README results section | Every figure reproducible from one command. Draft in `paper/`, built by `make paper` from the raw results: development study, scored prediction, extensions, ablations, the linear family and, since 2027-01-01, the confirmatory study |
+| 17 | Research manuscript and reproducibility documentation | Every figure reproducible from one command. Draft in `paper/`, built by `make paper` from the raw results: development study, scored prediction, extensions, ablations, the linear family and, since 2027-01-01, the confirmatory study |

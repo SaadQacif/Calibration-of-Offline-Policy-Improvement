@@ -62,8 +62,8 @@ This agrees with the theory behind the method: in a linear MDP the regression of
 $`\phi`$ is well specified, so the bootstrap distribution of the estimate is centred on the truth
 up to terms that shrink with $`n`$ (Hao et al., 2021). L1 was built so that this holds exactly,
 and the result says that the trajectory bootstrap delivers the calibration the theory promises at
-these sample sizes. It does not say what happens when the features are only approximately right,
-which is the case that matters in practice and which L1 does not test.
+these sample sizes. The experiment does not identify calibration behaviour under feature misspecification, that is,
+under only approximate feature realizability, which L1 does not test.
 
 ## The tabular methods
 

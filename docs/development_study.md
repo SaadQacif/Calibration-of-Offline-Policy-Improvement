@@ -65,7 +65,7 @@ of 72 cells. Proposition 4 explains why: sharing the target makes the members' e
 perfectly correlated, the spread then measures almost none of the error of the mean, and the miss
 rate tends to one half.
 
-**The posterior bound.** The exact Dirichlet posterior certified about as often as the bootstraps
+**The posterior bound.** The Dirichlet posterior bound, computed from exactly evaluated posterior draws, certified about as often as the bootstraps
 (81% to 100% of datasets) and missed at pooled rates of 0.012, 0.010 and 0.000. One cell of 72
 has a Wilson lower bound above 0.05: F2 at $`n = 50`$ and $`\varepsilon = 0`$, at 0.067, the cell with the
 fewest data and a behaviour policy that follows the reference policy exactly. Proposition 1

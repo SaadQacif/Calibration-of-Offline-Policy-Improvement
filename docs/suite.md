@@ -70,7 +70,7 @@ $`n \in \{50, 200, 1000, 5000\}`$, and $`R`$ datasets per cell, so 72,000 datase
 $`R = 1{,}000`$. Bounds are requested at
 $`\delta \in \{0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5\}`$ for the calibration curve.
 
-## What the report contains
+## Evaluation outputs and statistical diagnostics
 
 The bound-miss rate $`\Pr(L_\delta > \Delta)`$ is the primary number, because a level-$`\delta`$
 lower bound promises it is at most $`\delta`$ in every cell whether or not the candidate improves.
