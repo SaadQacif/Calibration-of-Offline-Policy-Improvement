@@ -1,0 +1,58 @@
+# Confirmatory Study: Results
+
+This document reports the confirmatory study preregistered in `PREREGISTRATION.md` (v1.0, frozen at the tag `preregistration-v1.0` on commit `7bbd999`). Every number below is produced from the raw rows by `scripts/confirmatory_report.py`, whose full output is `results/confirmatory.md`, and every raw file is listed with its digest in `results/MANIFEST.sha256`. The decision rules, families, methods, seeds and grid were fixed before any certification method ran on a held-out family, and nothing in the protocol was changed afterwards.
+
+## Execution
+
+The study ran the five retained methods (HCOPE with the empirical Bernstein bound, the Dirichlet posterior bound with $`M = 1999`$ draws, the ensemble with shared targets, the ensemble with independent targets and the $`L_1`$ robust-model bound) once on each of 168,000 datasets: seven arms (G2, G3, G4, the two misspecified arms G4c0.1 and G4c10, G5 and G6), six behaviour mixtures $`\varepsilon \in \{0, 0.25, 0.5, 0.75, 0.9, 1\}`$, four sample sizes $`n \in \{50, 200, 1000, 5000\}`$ and 1,000 replicates per cell. The simulation-calibrated ensemble (method 12) ran on the 25,564 low-coverage datasets of G2, G3 and G4, as the protocol prescribes. This gives 865,564 method results, of which none failed.
+
+The 42 result files were produced on two machines under the same source revision. Each file carries a marker recording the canonical digest of its rows, the configuration digest and the digest of the frozen protocol, and all 42 markers pass the runner's check. Four datasets computed on both machines gave identical values in all 408 fields. The method time summed over all rows is 72.2 CPU-hours; no GPU was used. The 24 bounds that lie within $`10^{-12}`$ of the value range of the truth are all on G5 at $`\varepsilon = 1`$ and $`n = 50`$, where the bound and the true improvement are both exactly zero, so none of them is a miss under the preregistered definition $`L > \Delta`$.
+
+## Decisions
+
+All four decisions are the same whether a failed method result is counted as no claim or as a miss, so the sensitivity rule of the protocol leaves every verdict as stated.
+
+| Decision | Preregistered question | Verdict |
+|---|---|---|
+| Investigation I | Does the independent-target ensemble miss above 0.10 on low-coverage datasets in at least three of the five families? | rejected |
+| Investigation I-b | Does the simulation-calibrated ensemble miss below 0.10 on low-coverage datasets in at least two of G2, G3 and G4? | supported |
+| Investigation II-a | Is the posterior bound's miss rate on G4 equivalent to 0.05 within 0.01? | supported |
+| Investigation II-b | Does the posterior bound keep its miss rate at most 0.10 under both misspecified priors? | supported |
+
+## Investigation I: Ensemble Calibration under Low Coverage
+
+The independent-target ensemble missed below the tolerance of 0.10 on the low-coverage datasets of every family, with every 95% Clopper-Pearson interval lying entirely below 0.10. Its miss rate was nonetheless above the nominal 0.05 in every family and at both coverage levels, and higher under low coverage than under adequate coverage in each family where both occur.
+
+| Family | Miss rate, low coverage | Datasets | Miss rate, adequate coverage |
+|---|---|---|---|
+| G2 | 0.0922 [0.0878, 0.0968] | 16,000 | 0.0726 [0.0670, 0.0785] |
+| G3 | 0.0781 [0.0695, 0.0873] | 3,600 | 0.0686 [0.0651, 0.0721] |
+| G4 | 0.0897 [0.0826, 0.0972] | 5,964 | 0.0781 [0.0742, 0.0821] |
+| G5 | 0.0803 [0.0769, 0.0838] | 24,000 | no datasets |
+| G6 | 0.0671 [0.0635, 0.0709] | 17,920 | 0.0554 [0.0498, 0.0615] |
+
+For G3 and G6, whose datasets share 50 drawn MDPs, the draw-clustered bootstrap intervals of the low-coverage rate are [0.0688, 0.0870] and [0.0620, 0.0725]; both stay below 0.10. The preregistered hypothesis, that the ensemble's miss rate at $`\delta = 0.05`$ exceeds the practical tolerance $`\tau = 0.10`$ under low coverage, is therefore not supported on these families. What the data do support is a smaller and consistent excess: the ensemble misses at between 1.3 and 1.8 times the nominal rate under low coverage, and the shared-target ensemble, reported as a secondary method, misses in 36% to 48% of datasets in every family.
+
+## Investigation I-b: Simulation-Based Calibration
+
+On the same low-coverage datasets, the simulation-calibrated ensemble missed below the nominal 0.05 in all three families, roughly halving the miss rate of the ensemble it calibrates. The price is a loss of power, defined as the probability of a positive bound when the true improvement is at least a tenth of the value range.
+
+| Family | Method 12, miss rate | Method 7, miss rate | Method 12, power | Method 7, power |
+|---|---|---|---|---|
+| G2 | 0.0484 [0.0452, 0.0519] | 0.0922 [0.0878, 0.0968] | 0.836 | 0.928 |
+| G3 | 0.0436 [0.0372, 0.0508] | 0.0781 [0.0695, 0.0873] | 0.985 | 1.000 |
+| G4 | 0.0426 [0.0376, 0.0480] | 0.0897 [0.0826, 0.0972] | 0.924 | 0.998 |
+
+The calibration level is chosen by simulating from the fitted model, so its guarantee rests on the fitted model resembling the true one. The result shows that, on these three families, it did so closely enough for the nominal level to hold.
+
+## Investigation II: The Posterior Bound under Matched and Misspecified Priors
+
+On G4, whose MDPs are drawn from the posterior's own Dirichlet(1) prior, Proposition 6 states that the miss rate is exactly $`k/(M+1) = 0.05`$. The observed rate was 0.0513 [0.0486, 0.0542] over 24,000 datasets, inside the preregistered equivalence margin of $`0.05 \pm 0.01`$. Under a prior ten times more concentrated than the truth (G4c10) the miss rate was 0.0541 [0.0513, 0.0570], and under a prior ten times more diffuse (G4c0.1) it was 0.0282 [0.0262, 0.0304]; both are below the tolerance of 0.10, and the posterior bound's power was 1.000 to three decimals on all three arms. Compared with the robust-model bound on G4, the posterior bound's power was higher by between 0.360 and 0.372 (descriptive bootstrap interval), and the empirical Bernstein HCOPE bound certified nothing at the 50-step horizon on any arm.
+
+## Other Retained Methods
+
+The HCOPE and robust-model bounds did not miss on any family, in line with their frequentist guarantees, and HCOPE certified in no dataset whose improvement met the power threshold. The robust-model bound's power ranged from 0 on G5 to about 0.70 on the G4 arms. On the two-room gridworld G5, whose datasets are all low coverage, the posterior bound missed at 0.028 with power 0.60, the lowest power of the posterior bound on any family, which shows how far a sparse behaviour policy in a larger state space limits what any of these methods can certify. Cell-by-cell miss rates for every arm and method are in `results/confirmatory.md`.
+
+## Scope of the Conclusions
+
+The conclusions apply to the five held-out families and the grid of behaviour mixtures and sample sizes fixed in the protocol, all small tabular MDPs with a 50-step horizon and a fixed candidate policy. Investigation I's verdict rests on a tolerance of 0.10 chosen before the run; at the nominal level of 0.05, the ensemble is miscalibrated on every family, and the study measures the size of that miscalibration rather than only its sign.

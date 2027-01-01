@@ -10,16 +10,26 @@ often its lower bound on the improvement lies above the true improvement (the bo
 which a level-$`\delta`$ bound promises to keep at most $`\delta`$), as a function of data coverage
 and sample size.
 
-> **Status.** The confirmatory protocol is preregistered as v1.0 (`PREREGISTRATION.md`): two
-> investigations, coverage-dependent calibration of ensemble bounds (with a test of simulation-based
-> calibration) and Bayesian calibration under matched and misspecified priors, on five held-out
-> families (river swim, sparse random MDPs, Dirichlet MDPs drawn from the posterior's prior, a
-> two-room gridworld and larger sparse MDPs). `docs/SCOPE_REFINEMENT.md` explains how it was
-> refined from the earlier draft, which is kept in `docs/archive/`. The development study on the
-> families F1 to F3 and the linear family L1 is complete and written up
-> (`docs/development_study.md`, `docs/linear_family.md`). No certification
-> method has been run on a held-out family, and every result in this repository is exploratory
-> until the confirmatory run is made under the frozen protocol.
+> **Status.** The confirmatory study preregistered as v1.0 (`PREREGISTRATION.md`, tag
+> `preregistration-v1.0`) has been run on five held-out families (river swim, sparse random MDPs,
+> Dirichlet MDPs drawn from the posterior's prior, a two-room gridworld and larger sparse MDPs) and
+> two misspecified-prior arms, and is written up in `docs/confirmatory_study.md`.
+> `docs/SCOPE_REFINEMENT.md` explains how the protocol was refined from the earlier draft, which is
+> kept in `docs/archive/`. The development study on the families F1 to F3 and the linear family L1
+> is written up in `docs/development_study.md` and `docs/linear_family.md`.
+
+## Confirmatory results
+
+On 168,000 held-out datasets at $`\delta = 0.05`$, with 865,564 method results and no failures,
+the four preregistered decisions came out as follows. The ensemble with independent bootstrap
+targets missed above the nominal 0.05 but below the tolerance of 0.10 on the low-coverage datasets
+of all five families (from 0.067 on G6 to 0.092 on G2), so the hypothesis that it exceeds 0.10
+there is rejected. Simulation-based calibration of that ensemble brought its low-coverage miss rate
+below 0.05 on G2, G3 and G4 (0.043 to 0.048), at a loss of 0.015 to 0.092 in power. The Dirichlet
+posterior bound missed in 0.0513 [0.0486, 0.0542] of datasets drawn from its own prior, equivalent
+to its exact rate of 0.05, and stayed within the tolerance under priors ten times too diffuse
+(0.028) and ten times too concentrated (0.054). The run took 72 CPU-hours of method time and no
+GPU time; `results/confirmatory.md` has every rate with its interval.
 
 ## Preliminary empirical results (development families, exploratory)
 
@@ -42,6 +52,7 @@ level and sample size, and the posterior bound missed in 11.2% of datasets.
 | Path | Contents |
 |---|---|
 | `PREREGISTRATION.md` | The confirmatory protocol v1.0: question, arms, methods, decision rules with their operating characteristics, inference, execution |
+| `docs/confirmatory_study.md`, `results/confirmatory.md` | Results of the confirmatory study: the four decisions, every miss rate and power with its interval, execution and checks |
 | `docs/SCOPE_REFINEMENT.md`, `docs/archive/` | How the confirmatory programme was refined, and the earlier draft v0.18 under which the development study ran |
 | `docs/derivations.md` | Proofs: calibration of the posterior bound (exact at finite $`M`$), selection bias, the ensemble's miss rate, the posterior under a misspecified prior, the facts the confirmatory rules rely on; each with a numerical check, and a table from each statement to its code and tests |
 | `docs/development_study.md` | The development study: tables, figures, the scored theory prediction and its diagnostics |

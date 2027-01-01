@@ -28,6 +28,7 @@ EXT := $(foreach f,F1 F2 F3,$(RAW)/ext_robust_uniform_$(f).csv) \
        $(foreach f,F1 F2 F3 L1,$(RAW)/ext_ensemble_calibrated_$(f).csv)
 EXT_TABLES := results/ablations.md results/extensions.md
 # the stand-in rehearsal of the confirmatory pipeline (PREREGISTRATION.md v1.0, §8)
+CONF := $(foreach a,G2 G3 G4 G4c0.1 G4c10 G5 G6,$(foreach e,0 1 2 3 4 5,$(RAW)/conf_$(a)_e$(e).csv))
 REH := $(foreach a,SG2 SG3 SG4 SG4c0.1 SG4c10 SG5 SG6,$(foreach e,0 1 2 3 4 5,$(RAW)/rehearsal/conf_$(a)_e$(e).csv))
 # the linear family L1 (preregistration §5a), one part per behaviour mix
 L1 := $(foreach e,0 1 2 3 4 5,$(RAW)/dev_L1_e$(e).csv)
@@ -134,7 +135,8 @@ manifest:
 	$(PY) scripts/manifest.py $(DEV) $(TABLES) $(FIGS) $(ABL) $(EXT) $(EXT_TABLES) $(L1) results/l1_tables.md \
 		$(RAW)/diag_l1_prior.csv results/l1_prior.md \
 		$(RAW)/diag_posterior_399.csv results/posterior_draws.md results/confirmatory_oc.md \
-		$(RAW)/ext_ensemble_calibrated_L1.retimed.csv $(REH)
+		$(RAW)/ext_ensemble_calibrated_L1.retimed.csv $(REH) \
+		$(CONF) results/confirmatory.md
 
 check:
 	$(PY) scripts/manifest.py --check
