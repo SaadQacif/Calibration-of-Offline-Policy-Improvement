@@ -13,7 +13,11 @@ runs/
 results/raw/
 *.npz
 .DS_Store
-# LaTeX build products (paper/main.pdf is kept)
+# the paper is kept as paper/main.pdf: its LaTeX sources and generated inputs stay outside of the
+# repository, and so do the build products
+paper/*.tex
+paper/*.bib
+paper/generated/
 paper/*.aux
 paper/*.bbl
 paper/*.blg

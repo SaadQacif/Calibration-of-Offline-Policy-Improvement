@@ -5,7 +5,7 @@ computes the Clopper-Pearson intervals from the beta quantiles in scipy.stats, a
 rules of PREREGISTRATION.md, Section 6, as written there, and computes the post hoc
 partial-conjunction p-values of docs/derivations.md, Section 8. It then compares every count,
 interval, class and verdict with results/confirmatory.md, and the partial-conjunction p-values
-with paper/generated/posthoc.tex, and exits with status 1 on any difference.
+with results/paper_numbers/posthoc.json, and exits with status 1 on any difference.
 
 Usage:
     python -I scripts/independent_recomputation.py results/raw \
@@ -13,6 +13,7 @@ Usage:
 """
 
 import csv
+import json
 import math
 import re
 import sys
@@ -58,7 +59,7 @@ def counts(rows, low_only: bool, failures_as_misses: bool) -> tuple[int, int]:
 def main(raw: Path) -> int:
     data = load(raw)
     report = (ROOT / "results/confirmatory.md").read_text()
-    posthoc = (ROOT / "paper/generated/posthoc.tex").read_text()
+    posthoc = json.loads((ROOT / "results/paper_numbers/posthoc.json").read_text())
     problems: list[str] = []
     print("# Independent recomputation of the confirmatory statistics\n")
     print("Computed by `scripts/independent_recomputation.py`, which shares no code with the "
@@ -155,13 +156,11 @@ def main(raw: Path) -> int:
     ps = sorted(p_below(*counts(data[(f, "ensemble_independent")], True, False))
                 for f in FAMILIES)
     pc_i = 3 * ps[2]
-    m = re.search(r"\\newcommand\{\\phIpc\}\{(.*)\}\s*$", posthoc, re.M)
-    row("Partial conjunction, I, p^{3/5}", sci(pc_i), m.group(1) if m else None)
+    row("Partial conjunction, I, p^{3/5}", sci(pc_i), posthoc.get("phIpc"))
     ps_b = sorted(p_below(*counts(data[(f, "ensemble_calibrated")], True, False))
                   for f in ("G2", "G3", "G4"))
     pc_ib = 2 * ps_b[1]
-    m = re.search(r"\\newcommand\{\\phIbpc\}\{(.*)\}\s*$", posthoc, re.M)
-    row("Partial conjunction, I-b, p^{2/3}", sci(pc_ib), m.group(1) if m else None)
+    row("Partial conjunction, I-b, p^{2/3}", sci(pc_ib), posthoc.get("phIbpc"))
 
     print(f"\n{len(problems)} differences.")
     return 1 if problems else 0

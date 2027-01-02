@@ -51,6 +51,13 @@ def test_valid_part_passes(part):
     assert pv.check_part(part) == pv.freeze_commit()
 
 
+def test_the_identifier_recorded_at_execution_leads_to_the_freeze_commit(part):
+    (recorded, present), = pv.REISSUED.items()
+    assert present == pv.freeze_commit() and pv.locked_tree() == pv.LOCKED_TREE
+    _set(part, source_revision=recorded)
+    assert pv.check_part(part) == recorded
+
+
 @pytest.mark.parametrize("bad", ["unknown", "0" * 40, "7bbd999", None])
 def test_tampered_source_revision_is_refused(part, bad):
     _set(part, source_revision=bad)

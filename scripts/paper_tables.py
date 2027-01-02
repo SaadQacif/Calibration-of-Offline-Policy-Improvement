@@ -1,8 +1,7 @@
-"""LaTeX tables and number macros for paper/main.tex, computed from the raw result files.
+"""Numbers and tables of the paper's development sections, computed from the raw result files.
 
-Every number in the paper's results sections comes from here, so `make paper` rebuilds the paper
-from the results. Writes paper/generated/{numbers.tex, pooled.tex, t2.tex, extensions.tex,
-linear.tex}.
+Every number in those sections comes from here. Writes results/paper_numbers/development.json and,
+for LaTeX, the same numbers as macros and the tables in paper/generated, which is not committed.
 
 Usage: python scripts/paper_tables.py
 """
@@ -23,6 +22,7 @@ from offcal.theory import ensemble_miss_rate  # noqa: E402
 
 RAW = Path("results/raw")
 OUT = Path("paper/generated")
+NUMBERS = Path("results/paper_numbers/development.json")
 ORDER = ("hcope_t", "hcope_eb", "wis_bootstrap", "model_bootstrap", "posterior",
          "ensemble_independent", "ensemble_shared", "robust_model")
 LABEL = {"hcope_t": "HCOPE, $t$", "hcope_eb": "HCOPE, emp.\\ Bernstein",
@@ -249,6 +249,8 @@ def main():
                     and r["replicate"] % 5 == 0]
             macro("linpriorone", f3(summarise(base, keys=("method",))[0]["bmr"]))
 
+    NUMBERS.parent.mkdir(parents=True, exist_ok=True)
+    NUMBERS.write_text(json.dumps(MACRO, indent=1, sort_keys=True) + "\n")
     with (OUT / "numbers.tex").open("w") as fh:
         for k, v in sorted(MACRO.items()):
             fh.write(f"\\newcommand{{\\{k}}}{{{v}}}\n")

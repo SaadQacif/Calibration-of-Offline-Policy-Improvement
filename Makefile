@@ -5,8 +5,9 @@
 #   make verify-confirmatory  the same, plus every confirmatory part's marker and execution
 #                          revision (needs the raw confirmatory results in results/raw)
 #   make verify-artifacts  every raw result, table and figure against results/MANIFEST.sha256
-#   make reproduce-tables  every table, figure and the paper from the raw results already in
-#                          results/raw, with no simulation (minutes), then verify-artifacts
+#   make reproduce-tables  every table and figure and every number of the paper from the raw
+#                          results already in results/raw, with no simulation (minutes), then
+#                          verify-artifacts
 #   make reproduce-dev     every development result from its seeds: the main study on F1 to F3
 #                          (about 2.5 hours on 4 cores), the linear family, the ablations, methods
 #                          11 and 12, the L1 prior check, and their tables and figures (about 30
@@ -14,7 +15,9 @@
 #   make rehearse-confirmatory  the confirmatory pipeline on stand-ins (about 50 minutes on 4 cores)
 #   make reproduce-confirmatory  the confirmatory study (only under the preregistration-v1.0 tag;
 #                          72 CPU-hours of method time), its report and figure
-#   make reproduce         everything above from the seeds, then the paper and verify-artifacts
+#   make reproduce         everything above from the seeds, then verify-artifacts
+# The repository holds the paper as paper/main.pdf. Its LaTeX sources are kept elsewhere;
+# tests/test_paper.py compares the numbers in the PDF with the computed ones.
 # WORKERS sets the number of processes.
 
 PY ?= python
@@ -49,7 +52,7 @@ reproduce: test reproduce-dev rehearse-confirmatory reproduce-confirmatory repro
 
 verify: test verify-protocol
 
-# tables, figures and the paper from the raw results already present; stops before any
+# tables, figures and the paper's numbers from the raw results already present; stops before any
 # simulation if a raw file is missing
 RAWFILES := $(DEV) $(ABL) $(EXT) $(L1) $(CONF) $(REH) $(RAW)/diag_l1_prior.csv \
 	$(RAW)/diag_posterior_399.csv $(RAW)/ext_ensemble_calibrated_L1.retimed.csv
@@ -69,7 +72,7 @@ reproduce-tables:
 	$(PY) scripts/figures.py $(DEV)
 	$(MAKE) --no-print-directory confirmatory-tables
 	$(PY) scripts/paper_tables.py
-	cd paper && latexmk -pdf -interaction=nonstopmode -quiet main.tex
+	$(PY) -m pytest tests/test_paper.py
 	$(MAKE) --no-print-directory verify-artifacts
 
 reproduce-dev: study tables figures extensions
@@ -182,10 +185,10 @@ NEW ?= $(RAW)
 compare-reproduction:
 	$(PY) scripts/compare_reproduction.py $(NEW) $(ORIGINAL)
 
-# the paper: number macros and tables from the raw results, then LaTeX
+# the numbers, tables and figures of the paper from the raw results, compared with the PDF
 paper: figures
 	$(PY) scripts/paper_tables.py
-	cd paper && latexmk -pdf -interaction=nonstopmode -quiet main.tex
+	$(PY) -m pytest tests/test_paper.py
 
 # rewrite the manifest from the current files (only after a run that is meant to be the record)
 manifest:
@@ -196,7 +199,7 @@ manifest:
 		$(CONF) results/confirmatory.md docs/figures/confirmatory.svg \
 		results/posthoc.md docs/figures/confirmatory_calibration.svg \
 		results/numerical_verification.md results/independent_recomputation.md \
-		results/confirmatory_provenance.md
+		results/confirmatory_provenance.md $(wildcard results/paper_numbers/*)
 
 check:
 	$(PY) scripts/manifest.py --check

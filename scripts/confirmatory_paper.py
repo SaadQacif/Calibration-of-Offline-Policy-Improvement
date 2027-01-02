@@ -1,15 +1,17 @@
-"""LaTeX table and number macros for the confirmatory section of paper/main.tex.
+"""Numbers and table of the confirmatory section of the paper.
 
 Computed from the confirmatory result files with the conventions of
 scripts/confirmatory_report.py (delta = 0.05, failures count as no claim, Clopper-Pearson 95%
 intervals, low coverage meaning C* >= 10, power as the certification rate among datasets whose
 improvement is at least a tenth of the value range), so that no number in that section is typed by
-hand. Writes paper/generated/confirmatory.tex (macros) and paper/generated/confirmatory_table.tex.
+hand. Writes results/paper_numbers/confirmatory.json and, for LaTeX, the same numbers as macros and
+the table in paper/generated, which is not committed.
 
 Usage: python scripts/confirmatory_paper.py results/raw
 """
 
 import csv
+import json
 import sys
 from collections import Counter
 from pathlib import Path
@@ -20,6 +22,7 @@ from confirmatory_figure import clopper_pearson  # noqa: E402
 from offcal import confirmatory as cf  # noqa: E402
 
 OUT = Path("paper/generated")
+NUMBERS = Path("results/paper_numbers/confirmatory.json")
 FAMILIES = ("G2", "G3", "G4", "G5", "G6")
 NAME = {"G2": "Gtwo", "G3": "Gthree", "G4": "Gfour", "G5": "Gfive", "G6": "Gsix",
         "G4c0.1": "Gfourtenth", "G4c10": "Gfourten"}
@@ -98,6 +101,8 @@ def main(raw: Path) -> None:
         mac[f"confpost{NAME[arm]}"] = f"{r:.4f}"
         mac[f"confpost{NAME[arm]}short"] = f"{r:.3f}"
         mac[f"confpost{NAME[arm]}ci"] = f"[{lo:.4f}, {hi:.4f}]"
+    NUMBERS.parent.mkdir(parents=True, exist_ok=True)
+    NUMBERS.write_text(json.dumps(mac, indent=1, sort_keys=True) + "\n")
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "confirmatory.tex").write_text(
         "".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in sorted(mac.items())))

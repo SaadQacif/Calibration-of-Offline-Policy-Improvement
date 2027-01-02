@@ -1,0 +1,23 @@
+{
+ "nvBmax": "1.7 \\times 10^{-12}",
+ "nvchanged": "0",
+ "nvclosest": "1.7 \\times 10^{-8}",
+ "nvdevp": "6.7 \\times 10^{-16}",
+ "nvdevpi": "4.4 \\times 10^{-16}",
+ "nvexactzeroIndep": "1,668",
+ "nvexactzeroShared": "1,667",
+ "nvflagged": "8",
+ "nvmemberbound": "2.4 \\times 10^{-15}",
+ "nvminnonzero": "5.5 \\times 10^{-7}",
+ "nvqarm": "0.00015",
+ "nvqcell": "0.00092",
+ "nvqsmallest": "0.35",
+ "nvratelow": "0.04999",
+ "nvroundcertIndep": "0",
+ "nvroundcertShared": "35",
+ "nvroundfcIndep": "0",
+ "nvroundfcShared": "10",
+ "nvstepdev": "1.2 \\times 10^{-16}",
+ "nvzeroIndep": "1,668",
+ "nvzeroShared": "1,668"
+}

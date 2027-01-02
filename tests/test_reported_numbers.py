@@ -3,8 +3,8 @@
 A number with three or more decimals in the README's confirmatory section or in
 docs/confirmatory_study.md must equal, at its own precision, a number printed by
 scripts/confirmatory_report.py (results/confirmatory.md) or by scripts/confirmatory_paper.py
-(paper/generated/confirmatory.tex). This catches a number typed by hand that matches no computed
-result.
+(results/paper_numbers/confirmatory.json). This catches a number typed by hand that matches no
+computed result.
 """
 
 import re
@@ -21,9 +21,9 @@ def _numbers(text: str) -> list[str]:
 
 def _sources() -> list[Decimal]:
     text = (ROOT / "results/confirmatory.md").read_text()
-    text += (ROOT / "paper/generated/confirmatory.tex").read_text()
+    text += (ROOT / "results/paper_numbers/confirmatory.json").read_text()
     text += (ROOT / "results/posthoc.md").read_text()
-    text += (ROOT / "paper/generated/posthoc.tex").read_text()
+    text += (ROOT / "results/paper_numbers/posthoc.json").read_text()
     return [Decimal(x) for x in _numbers(text)]
 
 

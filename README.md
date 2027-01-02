@@ -89,7 +89,7 @@ size, and the posterior bound missed in 11.2% of datasets.
 python -m pip install -r requirements-lock.txt
 python -m pip install -e . --no-deps
 make verify                 # lint, types, tests and the frozen-protocol check (minutes)
-make reproduce-tables       # every table, figure and the paper from the raw results in
+make reproduce-tables       # every table, figure and number of the paper from the raw results in
                             # results/raw, with no simulation (minutes), checked against the manifest
 make verify-confirmatory    # every confirmatory part's marker and execution commit
 make reproduce-dev          # the development results from their seeds (main study about 2.5 hours

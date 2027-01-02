@@ -23,14 +23,15 @@ datasets whose improvement is at least a tenth of the value range):
 7. the ensemble's spread, recovered exactly from the recorded bounds at two levels, and the
    share of datasets with zero spread, with and without a miss (Proposition 8).
 
-It also writes paper/generated/posthoc.tex (number macros) and
-paper/generated/posthoc_table.tex, so that no number in the paper's post hoc sections is typed by
-hand.
+It also writes results/paper_numbers/posthoc.json, and the same numbers as LaTeX macros with a
+table in paper/generated, which is not committed, so that no number in the paper's post hoc
+sections is typed by hand.
 
 Usage: python scripts/posthoc_analyses.py results/raw > results/posthoc.md
 """
 
 import csv
+import json
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -53,6 +54,7 @@ TAU = 0.10
 ALPHA = 0.05
 FAMILIES = ("G2", "G3", "G4", "G5", "G6")
 OUT = Path("paper/generated")
+NUMBERS = Path("results/paper_numbers/posthoc.json")
 MAC: dict[str, str] = {}
 TEX: list[str] = []
 WORD = {"G2": "Gtwo", "G3": "Gthree", "G4": "Gfour", "G5": "Gfive", "G6": "Gsix"}
@@ -520,7 +522,9 @@ def overstatement_macros(data) -> None:
     MAC["phnonimpothers"] = f"{max(nonimp):.3f}"
 
 
-def write_tex() -> None:
+def write_numbers() -> None:
+    NUMBERS.parent.mkdir(parents=True, exist_ok=True)
+    NUMBERS.write_text(json.dumps(MAC, indent=1, sort_keys=True) + "\n")
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "posthoc.tex").write_text(
         "".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in sorted(MAC.items())))
@@ -541,7 +545,7 @@ def main(raw: Path) -> None:
     section_support(data)
     section_spread(data)
     overstatement_macros(data)
-    write_tex()
+    write_numbers()
 
 
 if __name__ == "__main__":

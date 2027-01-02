@@ -16,6 +16,8 @@ from offcal import provenance as pv
 def main() -> int:
     try:
         commit = pv.freeze_commit()
+        if pv.locked_tree() != pv.LOCKED_TREE:
+            raise pv.ProvenanceError("the locked files at the tag are not the recorded ones")
         changed = pv.locked_changes()
         if changed:
             raise pv.ProvenanceError(f"the working tree differs from the tag in {changed}")
