@@ -52,8 +52,8 @@ statements about the prior-averaged miss rate, not about coverage for a fixed $`
 with law $`\Pi(\cdot \mid D)`$ and conditionally independent of the true $`\theta`$. They are
 generated from a separate random stream.
 
-The improvement is $`\Delta(\theta, D) = J_\theta(c(D)) - J_\theta(\pi_b)`$, computed exactly for
-every $`\theta`$ (`offcal.exact`, or `offcal.posterior.batched_policy_values` for many values of
+The improvement is $`\Delta(\theta, D) = J_\theta(c(D)) - J_\theta(\pi_b)`$, computed by backward
+induction, without sampling, for every $`\theta`$ (`offcal.exact`, or `offcal.posterior.batched_policy_values` for many values of
 $`\theta`$ at once). The likelihood is
 
 ```math
@@ -210,14 +210,15 @@ not part of any method.
 (A4) and $`k = \lfloor \delta(M+1) \rfloor \ge 1`$. The exact value is as follows.
 
 **Proposition 7 (exact miss rate).** Under (A1) to (A4), with a product of Dirichlet posteriors with
-positive parameters and $`k \ge 1`$, let $`q = \Pr\bigl(\theta \mapsto \Delta(\theta, D)\ \text{is
+positive parameters and $`\hat L`$ as in Proposition 2, let $`q = \Pr\bigl(\theta \mapsto \Delta(\theta, D)\ \text{is
 constant on}\ \Theta\bigr)`$. Then
 
 ```math
 \Pr\bigl(\Delta(\theta, D) < \hat L(D)\bigr) = \frac{k}{M + 1}\,(1 - q).
 ```
 
-*Proof.* Condition on $`D`$. If $`\Delta(\cdot, D)`$ is not constant, its posterior law is atomless
+*Proof.* If $`k = 0`$, $`\hat L = -\infty`$ never exceeds the truth and both sides are zero.
+Let $`k \ge 1`$ and condition on $`D`$. If $`\Delta(\cdot, D)`$ is not constant, its posterior law is atomless
 by Proposition 6 and Lemma 1 gives the conditional miss probability $`k/(M+1)`$ exactly. If it is
 constant, every $`Z_j`$ equals $`Z_0`$, so $`\hat L = Z_0`$ and the strict miss $`Z_0 < \hat L`$
 cannot occur. Averaging over $`D`$ gives the result. $`\blacksquare`$
@@ -226,7 +227,7 @@ The matched arm therefore has miss rate exactly $`0.05`$ if and only if $`q = 0`
 depends on the behaviour policy and on the candidate rule, including its numerical tie rule.
 
 **Proposition 7a (when the improvement can be constant).** Let $`S \ge 2`$, $`A \ge 2`$,
-$`\rho_0`$ uniform, rewards $`R \in [0,1]^{S \times A}`$ with a density, a behaviour policy
+$`H \ge 2`$, $`\gamma > 0`$ (so that $`c_H = \sum_{t<H} \gamma^t > 1`$), $`\rho_0`$ uniform, rewards $`R \in [0,1]^{S \times A}`$ with a density, a behaviour policy
 $`\pi_b = (1-\varepsilon)\pi_{\mathrm{ref}} + \varepsilon\,\mathrm{uniform}`$ with each
 $`\pi_{\mathrm{ref}}(\cdot \mid s)`$ drawn from a law with a density on the open simplex,
 independently of $`R`$, and a candidate $`\pi_c = c(D)`$ taking values in a finite set
@@ -243,8 +244,8 @@ $`\Delta(\cdot, D)`$ is constant exactly when the candidate is uniform in every 
 $`\Delta(\cdot, D) \equiv 0`$; hence $`q = \Pr(\pi_c(\cdot \mid s) = \mathrm{uniform}\ \text{for
 all}\ s)`$, which need not be zero.
 
-*Proof.* Write $`g_\pi(s) = \sum_a (\pi - \pi_b)(a \mid s) R(s, a)`$ and
-$`c_H = \sum_{t<H} \gamma^t > 1`$. $`\Delta(\cdot, D)`$ is a polynomial, hence continuous, on the
+*Proof.* Write $`g_\pi(s) = \sum_a (\pi - \pi_b)(a \mid s) R(s, a)`$; the assumptions
+$`H \ge 2`$ and $`\gamma > 0`$ give $`c_H > 1`$, which the comparison below uses. $`\Delta(\cdot, D)`$ is a polynomial, hence continuous, on the
 closed set $`\Theta`$, so if it is constant it takes the same value at the vertex kernels below.
 Under the kernel $`\theta^{\circ}`$ in which every state loops to itself,
 $`\Delta(\theta^{\circ}, D) = c_H\, \rho_0^\top g_{\pi_c}`$; under the kernel $`\theta^{s^*}`$ in
@@ -274,11 +275,13 @@ uniform on $`[0,1]`$, $`\pi_{\mathrm{ref}}(\cdot \mid s) \sim \mathrm{Dirichlet}
 separate stream, and the candidate rule above. By (a), the five cells with $`\varepsilon < 1`$
 have $`q = 0`$ and miss rate exactly $`0.05`$. In the cell with $`\varepsilon = 1`$, (b) makes a
 constant improvement possible, and then the improvement is exactly zero. None of the 4,000
-recorded datasets of that cell in G4 (nor of G4c0.1 or G4c10) has a zero improvement: the smallest
-$`|\Delta|`$ there is 0.40 of the value range. The cell's $`q`$ has a 95% Clopper-Pearson upper
-bound of $`0.00092`$, so the arm's $`q`$ is at most $`0.00092/6 \approx 0.00015`$, and its exact
-miss rate $`0.05(1 - q)`$ lies in $`[0.049992, 0.05]`$, a difference that no sample of 24,000
-datasets can detect. Proposition 2's inequality holds in every case; only the claim of exact
+recorded datasets of that cell in G4, G4c0.1 or G4c10 has a zero improvement: the smallest
+$`|\Delta|`$ there is 0.35 of the value range. This is an estimate, not part of the theorem: the
+formula $`0.05(1 - q)`$ is exact, while $`q`$ itself is unknown. Observing no constant improvement
+among 4,000 datasets gives the cell's $`q`$ a 95% Clopper-Pearson upper confidence bound of
+$`0.00092`$, hence the arm's $`q`$ an upper confidence bound of $`0.00092/6 \approx 0.00015`$, and
+at that confidence the arm's exact miss rate lies in $`[0.049992, 0.05]`$, a difference that no
+sample of 24,000 datasets can detect. Proposition 2's inequality holds in every case; only the claim of exact
 equality needs $`q = 0`$. The closed forms in the proof are checked against exact evaluation, and
 the boundary case, in which the improvement vanishes for every kernel and the posterior bound
 cannot miss, is checked directly, in `tests/test_posthoc_theory.py`. In floating point, ties could
@@ -406,8 +409,9 @@ sample standard deviation of the $`K`$ members' estimates of $`\Delta`$. Write
 $`A = \bar Z - \Delta`$ for the error of the ensemble mean, with mean $`\mu_A`$ and standard
 deviation $`\sigma_A`$ over datasets, and $`s^2`$ for the expected within-ensemble variance.
 
-**Proposition 4 (ensemble miss rate).** Suppose $`A \sim N(\mu_A, \sigma_A^2)`$ and
-$`(K - 1) S^2 / s^2 \sim \chi^2_{K-1}`$, independent of $`A`$. With the spread ratio
+**Proposition 4 (ensemble miss rate).** Let $`K \ge 2`$ and $`0 < \delta < 1/2`$. Suppose
+$`A \sim N(\mu_A, \sigma_A^2)`$ with $`\sigma_A > 0`$ and $`(K - 1) S^2 / s^2 \sim \chi^2_{K-1}`$
+with $`s > 0`$, independent of $`A`$. With the spread ratio
 $`\kappa = s / \sigma_A`$ and the standardised bias $`\lambda = \mu_A / \sigma_A`$,
 
 ```math
@@ -415,7 +419,9 @@ $`\kappa = s / \sigma_A`$ and the standardised bias $`\lambda = \mu_A / \sigma_A
 ```
 
 where $`T_{K-1, \lambda}`$ has the noncentral $`t`$ distribution with $`K - 1`$ degrees of freedom
-and noncentrality $`\lambda`$. The rate increases with $`\lambda`$ and decreases with $`\kappa`$.
+and noncentrality $`\lambda`$. The rate increases with $`\lambda`$ and, because
+$`z_{1-\delta} > 0`$, decreases with $`\kappa`$. ($`K \ge 2`$ is needed for $`S`$ to be defined,
+and $`\sigma_A, s > 0`$ for the ratio to be well defined; Proposition 8 treats $`S = 0`$.)
 
 *Proof.* $`L > \Delta`$ is the event $`A > z_{1-\delta} S`$, that is
 $`(A / \sigma_A) / (S / s) > z_{1-\delta}\, \kappa`$. The numerator is $`N(\lambda, 1)`$, the
@@ -550,8 +556,8 @@ large, as when every member shares the same gap in the data, the miss rate excee
 independence with the same marginal laws. One consequence holds without any distributional
 assumption.
 
-**Proposition 8 (limits of variance inflation).** $`\mathrm{BMR}(c)`$ is non-increasing in $`c`$
-and
+**Proposition 8 (limits of variance inflation).** Let $`0 < \delta < 1/2`$, so that
+$`z_{1-\delta} > 0`$. Then $`\mathrm{BMR}(c)`$ is non-increasing in $`c \ge 1`$ and
 
 ```math
 \lim_{c \to \infty} \mathrm{BMR}(c) = \Pr(S = 0,\ A > 0).
@@ -560,7 +566,8 @@ and
 Hence some finite inflation brings the miss rate to at most $`\delta`$ if
 $`\Pr(S = 0, A > 0) < \delta`$, and none does if $`\Pr(S = 0, A > 0) > \delta`$.
 
-*Proof.* Since $`S \ge 0`$, the events $`\{A > c\, z_{1-\delta} S\}`$ decrease as $`c`$ grows,
+*Proof.* Since $`S \ge 0`$ and $`z_{1-\delta} > 0`$, the events $`\{A > c\, z_{1-\delta} S\}`$
+decrease as $`c`$ grows,
 and their intersection over $`c`$ is $`\{S = 0, A > 0\}`$: if $`S > 0`$ the inequality fails for
 large $`c`$, and if $`S = 0`$ it reads $`A > 0`$. Continuity of probability from above gives the
 limit, and monotonicity gives the rest. $`\blacksquare`$
@@ -695,9 +702,64 @@ so the level itself is random: at a simulated rate near $`\delta = 0.05`$ the st
 simulated rate is about 0.022, which is why its results are read against the ensemble on the same
 datasets rather than against $`\delta`$ alone.
 
-**Numerical exactness.** "Exact" values are exact in the sense that the true MDP is known and its
-policy values are computed by dynamic programming over it, without simulation; the arithmetic is
-double-precision floating point. The core is tested against rational arithmetic on small random
+**Deterministic evaluation with controlled numerical error.** Reference values are computed by
+dynamic programming over the known MDP, without simulation, in binary64 floating point. They are
+deterministic, and their rounding error is bounded as follows. Write $`u = 2^{-53}`$ for the unit
+roundoff, $`\gamma_n = n u / (1 - n u)`$ and $`c_H = \sum_{t<H} \gamma^t`$.
+
+**Proposition 10 (rounding error of the reference values).** Let $`\bar R = \max_{s,a} |R(s,a)|`$
+and let $`\hat J(\pi)`$ be $`J_H(\pi)`$ computed by backward induction,
+$`V_k = r_\pi + \gamma P_\pi V_{k-1}`$, with $`P_\pi`$ and $`r_\pi`$ formed from the binary64
+entries of the MDP and the policy, in any order of summation. If $`(S + A + 2) u < 1`$, then
+
+```math
+|\hat J(\pi) - J_H(\pi)| \le \bigl(\gamma_{S+A+2}\, c_H^2 + \gamma_S\, c_H\bigr) \bar R\, (1 + \eta),
+```
+
+where $`\eta \le (1 + \gamma_{S+A+2})^H - 1`$, which is below $`10^{-10}`$ for every family here.
+A computed improvement $`\hat J(\pi_c) - \hat J(\pi_b)`$ is therefore within
+$`B = 2(\gamma_{S+A+2} c_H^2 + \gamma_S c_H)\bar R (1 + 10^{-3}) + u |\Delta|`$ of the true one.
+
+*Proof.* By the standard bound for a computed inner product of length $`n`$,
+$`|\mathrm{fl}(x^\top y) - x^\top y| \le \gamma_n |x|^\top |y|`$ (Higham, 2002, Section 3.1).
+Forming $`r_\pi(s)`$ and $`P_\pi(s, \cdot)`$ sums $`A`$ non-negative or bounded terms, the product
+$`P_\pi V`$ sums $`S`$, and the scaling by $`\gamma`$ and the addition of $`r_\pi`$ add two
+roundings; since $`\gamma_a + \gamma_b + \gamma_a \gamma_b \le \gamma_{a+b}`$, one step gives
+$`\hat V_k = r_\pi + \gamma P_\pi \hat V_{k-1} + \xi_k`$ with
+$`\|\xi_k\|_\infty \le \gamma_{S+A+2}(\bar R + \gamma \|\hat V_{k-1}\|_\infty)`$. The error
+$`e_k = \hat V_k - V_k`$ satisfies $`e_k = \gamma P_\pi e_{k-1} + \xi_k`$, and $`P_\pi`$ is
+row-stochastic, so $`\|e_k\|_\infty \le \gamma \|e_{k-1}\|_\infty + \|\xi_k\|_\infty`$. With
+$`\|\hat V_{k-1}\|_\infty \le c_{k-1}\bar R + \|e_{k-1}\|_\infty`$ and
+$`\bar R + \gamma c_{k-1} \bar R = c_k \bar R`$, unrolling gives
+$`\|e_H\|_\infty \le \gamma_{S+A+2} \bar R \sum_{k=1}^{H} \gamma^{H-k} c_k\, (1 + \eta) \le
+\gamma_{S+A+2}\, c_H^2\, \bar R\, (1 + \eta)`$, where the factor $`1 + \eta`$ absorbs the terms in
+$`\|e_{k-1}\|_\infty`$. The final product with $`\rho_0`$ adds at most
+$`\gamma_S \|\hat V_H\|_\infty \le \gamma_S c_H \bar R (1 + \eta)`$. The subtraction of two values
+adds $`u|\Delta|`$ and second-order terms covered by the factor $`1 + 10^{-3}`$. $`\blacksquare`$
+
+With $`\gamma = 0.9`$, $`H = 50`$ and $`\bar R \le 1`$, $`B`$ is $`2.3 \times 10^{-13}`$ for G2,
+$`8.4 \times 10^{-13}`$ for G3, $`4.7 \times 10^{-13}`$ for the G4 arms, $`1.7 \times 10^{-12}`$ for
+G5 and $`1.4 \times 10^{-12}`$ for G6. `scripts/numerical_verification.py` (output in
+`results/numerical_verification.md`) evaluates $`B`$ on every recorded confirmatory row and lists
+every decision within it. Outside G5 there is none: no bound lies within $`B`$ of the truth, no
+true improvement lies within $`B`$ of zero, of the non-improvement tolerance or of the power
+threshold, and no concentrability lies within a relative $`10^{-9}`$ of the low-coverage threshold;
+the closest bound to the truth is $`1.7 \times 10^{-8}`$ of the value range. On G5, eight datasets,
+all at $`\varepsilon = 1`$ and $`n = 50`$, have a computed improvement of exactly zero because the
+candidate is the uniform behaviour policy itself (Proposition 7a(b)); recomputed in rational
+arithmetic their improvement is exactly zero, and no recorded miss on them differs from the exact
+one. For the G5 datasets with zero ensemble spread, the same script shows that the spread is zero in
+exact arithmetic on all 1,668 for method 7 and on 1,667 for method 8, either because in every
+bootstrap model each state reachable from the start pays the same step cost for every action, so
+that every policy has the same value there, or by direct evaluation of the ten members in rational
+arithmetic. The exact bound is then zero, and the recorded bounds of order $`10^{-16}`$ on either
+side of zero are rounding. No miss changes, since those datasets' improvements are exactly zero or
+at least $`5.5 \times 10^{-7}`$ of the value range from it; but the 35 certifications of method 8
+on these datasets, 10 of them false, rest only on a positive rounding error and do not occur in
+exact arithmetic. No statistical conclusion depends on rounding: the confirmatory decisions use
+miss indicators, and none changes.
+
+The development study's values were checked as follows. The core is tested against rational arithmetic on small random
 MDPs (`tests/test_exact_properties.py`), and values computed on a GPU agree with those computed
 without it to within $`3 \times 10^{-13}`$ of the value range. Rounding could change a recorded miss
 only if a bound lay within that distance of the true improvement. Of the 5,207,892 finite bounds
@@ -937,4 +999,6 @@ now points to Section 8; the preregistration itself is unchanged. Later the same
 Proposition 7 was restated with the exact rate $`k/(M+1)(1 - q)`$ and
 Proposition 7a added for the boundary $`\varepsilon = 1`$, the two-state example was moved to the
 study's horizon, Section 3.4 gained the directly measured spread, and Section 8 the paired tests
-under heterogeneity and the definition of the loss.
+under heterogeneity and the definition of the loss. On 2027-01-02 the conditions of Propositions 4, 7a and 8 were stated in
+full, the case $`k = 0`$ was added to Proposition 7, the estimate of $`q`$ was separated from the
+exact formula, and Section 5 gained Proposition 10 with the confirmatory rounding check.
