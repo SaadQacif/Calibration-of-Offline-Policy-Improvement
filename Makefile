@@ -41,7 +41,8 @@ L1 := $(foreach e,0 1 2 3 4 5,$(RAW)/dev_L1_e$(e).csv)
 
 .PHONY: reproduce reproduce-dev reproduce-paper reproduce-tables verify verify-artifacts test \
 	study tables figures paper manifest check clean-raw extensions rehearse-confirmatory \
-	verify-protocol verify-confirmatory reproduce-confirmatory confirmatory-tables
+	verify-protocol verify-confirmatory reproduce-confirmatory confirmatory-tables \
+	provenance-record compare-reproduction
 
 reproduce: test reproduce-dev rehearse-confirmatory reproduce-confirmatory reproduce-paper \
 	verify-artifacts
@@ -159,6 +160,7 @@ verify-confirmatory:
 reproduce-confirmatory:
 	$(PY) scripts/run_confirmatory.py $(RAW) $(WORKERS)
 	$(MAKE) --no-print-directory confirmatory-tables
+	$(MAKE) --no-print-directory compare-reproduction
 
 confirmatory-tables: verify-confirmatory
 	$(PY) scripts/confirmatory_report.py $(RAW) > results/confirmatory.md
@@ -167,7 +169,18 @@ confirmatory-tables: verify-confirmatory
 	$(PY) scripts/posthoc_analyses.py $(RAW) > results/posthoc.md
 	$(PY) scripts/numerical_verification.py $(RAW) > results/numerical_verification.md
 	$(PY) -I scripts/independent_recomputation.py $(RAW) > results/independent_recomputation.md
+
+# the record of the original execution (results/confirmatory_provenance.md) is written once,
+# from the archived original files, and is not part of a reproduction: a new run has different
+# timings and so different byte digests. A new run is compared with it by compare-reproduction.
+provenance-record: verify-confirmatory
 	$(PY) scripts/provenance_record.py $(RAW) > results/confirmatory_provenance.md
+
+# compare a fresh run in NEW (default results/raw) with the original execution; ORIGINAL, if
+# given, is the directory of the archived original files, for a row-by-row comparison
+NEW ?= $(RAW)
+compare-reproduction:
+	$(PY) scripts/compare_reproduction.py $(NEW) $(ORIGINAL)
 
 # the paper: number macros and tables from the raw results, then LaTeX
 paper: figures

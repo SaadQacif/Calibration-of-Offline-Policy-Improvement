@@ -94,7 +94,8 @@ make reproduce-tables       # every table, figure and the paper from the raw res
 make verify-confirmatory    # every confirmatory part's marker and execution commit
 make reproduce-dev          # the development results from their seeds (main study about 2.5 hours
                             # on 4 cores; with the linear family, ablations and extensions about 30)
-make reproduce-confirmatory # the confirmatory study under the frozen protocol (72 CPU-hours)
+make reproduce-confirmatory # the confirmatory study under the frozen protocol (72 CPU-hours), then
+                            # compared with the original execution (make compare-reproduction)
 make reproduce              # all of the above from the seeds
 ```
 
