@@ -163,7 +163,7 @@ verify-confirmatory:
 reproduce-confirmatory:
 	$(PY) scripts/run_confirmatory.py $(RAW) $(WORKERS)
 	$(MAKE) --no-print-directory confirmatory-tables
-	$(MAKE) --no-print-directory compare-reproduction
+	@echo "compare with the original execution: make compare-reproduction ORIGINAL=<archived files>"
 
 confirmatory-tables: verify-confirmatory
 	$(PY) scripts/confirmatory_report.py $(RAW) > results/confirmatory.md
@@ -179,10 +179,11 @@ confirmatory-tables: verify-confirmatory
 provenance-record: verify-confirmatory
 	$(PY) scripts/provenance_record.py $(RAW) > results/confirmatory_provenance.md
 
-# compare a fresh run in NEW (default results/raw) with the original execution; ORIGINAL, if
-# given, is the directory of the archived original files, for a row-by-row comparison
+# verify a fresh run in NEW (default results/raw) against the original execution, whose archived
+# files must be given as ORIGINAL (a separate directory); they are authenticated against the record
 NEW ?= $(RAW)
 compare-reproduction:
+	@test -n "$(ORIGINAL)" || { echo "set ORIGINAL to the directory of the archived original files"; exit 2; }
 	$(PY) scripts/compare_reproduction.py $(NEW) $(ORIGINAL)
 
 # the numbers, tables and figures of the paper from the raw results, compared with the PDF
