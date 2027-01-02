@@ -165,6 +165,9 @@ confirmatory-tables: verify-confirmatory
 	$(PY) scripts/confirmatory_figure.py $(RAW)
 	$(PY) scripts/confirmatory_paper.py $(RAW)
 	$(PY) scripts/posthoc_analyses.py $(RAW) > results/posthoc.md
+	$(PY) scripts/numerical_verification.py $(RAW) > results/numerical_verification.md
+	$(PY) -I scripts/independent_recomputation.py $(RAW) > results/independent_recomputation.md
+	$(PY) scripts/provenance_record.py $(RAW) > results/confirmatory_provenance.md
 
 # the paper: number macros and tables from the raw results, then LaTeX
 paper: figures
@@ -178,7 +181,9 @@ manifest:
 		$(RAW)/diag_posterior_399.csv results/posterior_draws.md results/confirmatory_oc.md \
 		$(RAW)/ext_ensemble_calibrated_L1.retimed.csv $(REH) \
 		$(CONF) results/confirmatory.md docs/figures/confirmatory.svg \
-		results/posthoc.md docs/figures/confirmatory_calibration.svg
+		results/posthoc.md docs/figures/confirmatory_calibration.svg \
+		results/numerical_verification.md results/independent_recomputation.md \
+		results/confirmatory_provenance.md
 
 check:
 	$(PY) scripts/manifest.py --check
