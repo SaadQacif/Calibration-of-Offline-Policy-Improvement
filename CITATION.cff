@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use this software or its results, please cite it as below."
+title: "Statistical Calibration of Offline Policy-Improvement Certificates: Theory and Benchmarking Against Deterministic Reference Values"
+authors:
+  - family-names: Qacif
+    given-names: Saad
+type: software
+license: Apache-2.0
+repository-code: "https://github.com/SaadQacif/Calibration-of-Offline-Policy-Improvement"
+keywords:
+  - offline reinforcement learning
+  - safe policy improvement
+  - calibration
+  - confidence bounds
+  - preregistration

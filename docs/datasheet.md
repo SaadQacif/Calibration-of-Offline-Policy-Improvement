@@ -12,8 +12,9 @@ and safe-policy-improvement methods hold. A method that says "this policy improv
 behaviour policy with confidence $`1 - \delta`$" makes a claim that can only be checked when the
 true values of both policies are known. Standard offline benchmarks know them only approximately,
 through further simulation or held-out returns, so the error of the check can be as large as the
-effect being checked. Every value in this suite is computed exactly, by backward induction in a
-finite MDP, so a bound is either above the true improvement or it is not. The suite was built by
+effect being checked. Every value in this suite is computed deterministically, by backward
+induction in a finite MDP, with a rounding error bounded a priori (`docs/derivations.md`,
+Proposition 10), so a bound is either above the true improvement or it is not. The suite was built by
 Saad Qacif as part of the preregistered study in this repository.
 
 ## Composition
@@ -68,7 +69,7 @@ an ablation and not part of the suite.
 
 The suite is meant for measuring the calibration of lower confidence bounds on policy improvement
 in tabular problems, for comparing such methods on identical datasets, and for testing a new
-method's implementation against exact truth before it is used elsewhere. It has been used for the
+method's implementation against deterministic reference values before it is used elsewhere. It has been used for the
 development study of this repository (`docs/development_study.md`), and its held-out part is the
 confirmatory study (`docs/confirmatory_study.md`).
 

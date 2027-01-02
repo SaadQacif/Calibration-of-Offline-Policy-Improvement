@@ -8,8 +8,8 @@ such a statement empirically requires the true improvement. In conventional offl
 reinforcement-learning benchmarks the true value of a policy is itself estimated, from further
 simulation or held-out returns, and the error of that estimate can be as large as the
 miscalibration to be detected. This framework evaluates the statistical calibration of such bounds
-in finite MDPs where every policy value is computed by exact dynamic programming, up to
-floating-point rounding, and measures for each method the probability that its lower bound on the
+in finite MDPs where every policy value is computed by deterministic dynamic programming with a
+bounded rounding error, and measures for each method the probability that its lower bound on the
 improvement exceeds the true improvement (the bound-miss rate, which a level-$`\delta`$ bound
 guarantees to be at most $`\delta`$), as a function of data coverage and sample size.
 
@@ -68,15 +68,16 @@ size, and the posterior bound missed in 11.2% of datasets.
 | `PREREGISTRATION.md` | The confirmatory protocol v1.0: question, arms, methods, decision rules with their operating characteristics, inference, execution |
 | `docs/confirmatory_study.md`, `results/confirmatory.md` | Results of the confirmatory study: the four decisions, every miss rate and power with its interval, execution and checks |
 | `results/posthoc.md`, `scripts/posthoc_analyses.py` | Post hoc analyses of the confirmatory results: partial-conjunction reanalysis, decision-level metrics, calibration at four levels, paired comparisons, heterogeneity, the measured ensemble spread |
+| `results/numerical_verification.md`, `results/independent_recomputation.md`, `results/confirmatory_provenance.md` | Rounding bound on every recorded decision with rational recomputation near thresholds; an independent recomputation of every confirmatory count, interval and verdict; the execution record of the 42 result files |
 | `docs/SCOPE_REFINEMENT.md`, `docs/archive/` | How the confirmatory programme was refined, and the earlier draft v0.18 under which the development study ran |
 | `docs/derivations.md` | Proofs: calibration of the posterior bound (exact at finite $`M`$), selection bias, the ensemble's miss rate, the posterior under a misspecified prior, the facts the confirmatory rules rely on; each with a numerical check, and a table from each statement to its code and tests |
 | `docs/development_study.md` | The development study: tables, figures, the scored theory prediction and its diagnostics |
 | `docs/extensions.md` | The ablations and the two exploratory certifiers (uniform robust, simulation-calibrated ensemble) on the development families |
 | `docs/linear_family.md` | The linear family L1 with known features, including bootstrapped linear fitted-Q evaluation |
-| `docs/suite.md`, `docs/datasheet.md` | The reusable calibration suite: plug in a certifier, get miss rate, power and calibration curves against exact truth; its data sheet |
+| `docs/suite.md`, `docs/datasheet.md` | The reusable calibration suite: plug in a certifier, get miss rate, power and calibration curves against deterministic reference values; its data sheet |
 | `docs/anchors.md` | Each method checked against its published source |
-| `docs/pilot.md`, `docs/hyperparameters.md`, `docs/benchmarks.md` | Timing pilot, the hyperparameter search, speed of the exact core |
-| `src/offcal/` | Exact-evaluation core (`mdp`, `exact`, `sparse`), families (`families`, `heldout`, `tictactoe`, `linear`), coverage and reference policies (`coverage`), seeded datasets (`data`), off-policy estimators (`ope`), certifier interface (`benchmark`), methods (`certifiers`, `posterior`, `trackb`, `constructive`, `linear`), runners (`runner`, `confirmatory`), suite (`suite`), theory and prediction scoring (`theory`, `predictions`), result digests (`reproduce`) |
+| `docs/pilot.md`, `docs/hyperparameters.md`, `docs/benchmarks.md` | Timing pilot, the hyperparameter search, speed of the evaluation core |
+| `src/offcal/` | Deterministic evaluation core (`mdp`, `exact`, `sparse`), families (`families`, `heldout`, `tictactoe`, `linear`), coverage and reference policies (`coverage`), seeded datasets (`data`), off-policy estimators (`ope`), certifier interface (`benchmark`), methods (`certifiers`, `posterior`, `trackb`, `constructive`, `linear`), runners (`runner`, `confirmatory`), suite (`suite`), theory and prediction scoring (`theory`, `predictions`), result digests (`reproduce`) |
 | `tests/` | Exact values against rational arithmetic, brute force and an independent solver; sampler goodness-of-fit tests; method checks; a pinned digest of a small study run |
 | `scripts/` | Every number, table and figure; `run_suite.py` runs a new certifier on the suite |
 | `examples/` | A complete example certifier |
@@ -106,8 +107,10 @@ private dataset, resuming across sessions: see `kaggle/README.md`.
 ## Experimental protocol and reporting standards
 
 Every policy value the study reports is a deterministic reference computation, by linear algebra
-or backward induction, exact up to floating-point rounding (checked against rational arithmetic
-on small problems), and never a Monte Carlo estimate. No certification method was run on a held-out
+or backward induction, never a Monte Carlo estimate. Its rounding error is bounded a priori (at
+most $`1.7 \times 10^{-12}`$ on every held-out family), the core is checked against rational
+arithmetic, and every confirmatory decision that lies near a threshold is recomputed in rational
+arithmetic (`results/numerical_verification.md`); no miss changes. No certification method was run on a held-out
 MDP family before the preregistration was frozen and tagged. Within a study, the methods compared
 on a dataset see the same data and have the same hyperparameter-search budget; method 12 in the
 confirmatory study runs only on its prespecified low-coverage subset. Negative and null results are reported in full. Analyses chosen

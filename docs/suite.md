@@ -2,9 +2,9 @@
 
 The suite is the reusable part of this project. A certification method is written against one
 interface, run on the development families or on the held-out arms of the confirmatory study, and
-scored against exact truth: its bound-miss
+scored against deterministic reference values: its bound-miss
 rate, false-improvement rate, power and calibration curve, cell by cell. The datasets,
-candidates and exact values are those of the study itself, so a number from the suite can be
+candidates and reference values are those of the study itself, so a number from the suite can be
 read against the study's tables. The module is `offcal.suite`; `scripts/run_suite.py` runs it
 from the command line, and `examples/plugin_certifier.py` is a complete example.
 
