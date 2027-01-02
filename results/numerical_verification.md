@@ -1,6 +1,6 @@
 # Numerical verification of the confirmatory results
 
-Reference values are computed by backward induction in binary64. Proposition 10 (docs/derivations.md, Section 5) bounds the rounding error of a computed improvement by B = 2 (gamma_{S+A+2} c_H^2 + gamma_S c_H) max|R| (1 + 1e-3) + u |Delta|, with u = 2^-53, gamma_n = n u / (1 - n u) and c_H = sum_{t<H} gamma^t. A recorded decision can depend on rounding only if a compared quantity lies within B of its threshold.
+Reference values are computed by backward induction in binary64. Proposition 10 (docs/derivations.md, Section 5) bounds the rounding error of a computed improvement by B = E(pi_c) + E(pi_b) + u (|Delta| + E(pi_c) + E(pi_b)), where E is the bound of its part (b), evaluated here with the largest normalisation errors the study's validation admits (3e-10 for the rows of P_pi, 1e-10 for a policy and for the start distribution). To two significant digits B = 2 (gamma_{S+A+2} c_H^2 + gamma_S c_H) max|R| + u |Delta|, with u = 2^-53, gamma_n = n u / (1 - n u) and c_H = sum_{t<H} gamma^t. A recorded decision can depend on rounding only if a compared quantity lies within B of its threshold.
 
 ## 1. Decisions within the rounding bound
 
@@ -13,7 +13,7 @@ Reference values are computed by backward induction in binary64. Proposition 10 
 | G4c10 | 15 | 3 | 1 | 4.7e-13 | 120,000 | 0 | 0 | 0 | 0 | 0 | 8.3e-08 |
 | G5 | 64 | 4 | 1 | 1.7e-12 | 120,000 | 96 | 40 | 0 | 0 | 0 | 0.0e+00 |
 | G6 | 50 | 5 | 1 | 1.4e-12 | 120,000 | 0 | 0 | 0 | 0 | 0 | 1.9e-08 |
-Normalisation: over 20 draws per arm and behaviour mix, the largest deviation of a transition row's sum from one is 6.7e-16 and of a behaviour policy's row sum 4.4e-16; a candidate row is uniform on k <= 5 actions, whose binary64 entries sum, in exact arithmetic, to one within 5.6e-17. Row sums of P_pi up to 1 + eps multiply the bound by at most (1 + eps)^(2H), which Proposition 10's factor 1 + 1e-3 covers for eps up to 1e-6 at H = 50, far above these deviations and above the validation tolerance 1e-10.
+Normalisation: over 20 draws per arm and behaviour mix, the largest deviation of a transition row's sum from one is 6.7e-16 and of a behaviour policy's row sum 4.4e-16; a candidate row is uniform on k <= 5 actions, whose binary64 entries sum, in exact arithmetic, to one within 5.6e-17. All are far below the worst cases (3e-10 and 1e-10) with which Proposition 10(b) is evaluated above.
 
 
 The largest absolute reward over every draw of G2, G3, G5 and G6 and 300 draws of each G4 arm is 1.0000, so max|R| <= 1 is used for every arm.
@@ -48,7 +48,7 @@ Zero-spread datasets where no check applies (their decisions are taken as record
 
 - ensemble_shared: eps 1.0, n 200, replicate 879, recorded bound 0.0e+00 VR, Delta -5.35e-04 VR
 
-The largest exact deviation of a reachable binary64 cost from the ideal step cost in class (b) is e = 1.20e-16, so each member's estimate for the binary64 MDP is at most 2 c_H e = 2.39e-15 in magnitude, before the rounding of its own evaluation (Proposition 10); the largest recorded bound in magnitude in class (b) is 3.37e-16. "Exact" in the table means the ideal gridworld for class (b) and the binary64 MDP for classes (a) and (c). The miss counts do not change, because the true improvement of each of these datasets is either exactly zero (Section 2), where a zero bound does not miss, or at least 5.5e-07 of the value range from zero, far beyond both effects. The certifications of the shared-target ensemble on these datasets do not occur for the ideal gridworld: in the study their sign is set by the binary64 representation of G5's step cost and by rounding, not by the data. For a dataset left to the recorded values, the recorded bound is exactly 0.0 and the truth is as far from it as above, so its miss does not depend on rounding either.
+The largest exact deviation of a reachable binary64 cost from the ideal step cost in class (b) is e = 1.20e-16, so each member's estimate for the binary64 MDP is at most 2 c_H e = 2.39e-15 in magnitude, before the rounding of its own evaluation (Proposition 10), and every recorded bound in class (b) lies within that sum of zero. "Exact" in the table means the ideal gridworld for class (b) and the binary64 MDP for classes (a) and (c). The miss counts do not change, because the true improvement of each of these datasets is either exactly zero (Section 2), where a zero bound does not miss, or at least 5.5e-07 of the value range from zero, far beyond both effects. The certifications of the shared-target ensemble on these datasets do not occur for the ideal gridworld: in the study their sign is set by the binary64 representation of G5's step cost and by rounding, not by the data. For a dataset left to the recorded values, the recorded bound is exactly 0.0 and the truth is as far from it as above, so its miss does not depend on rounding either.
 
 ## 4. Constant improvements in the matched arm (Proposition 7a)
 

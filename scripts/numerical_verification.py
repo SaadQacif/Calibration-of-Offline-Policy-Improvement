@@ -54,11 +54,25 @@ def gamma_n(n: int) -> float:
     return n * U / (1 - n * U)
 
 
+ETA0 = 2.0**-1075
+EPS, EPS_PI, EPS_RHO = 3e-10, 1e-10, 1e-10  # worst cases the validation (ATOL = 1e-10) admits
+
+
+def value_error(S: int, A: int, H: int, gamma: float, rbar: float) -> float:
+    """Proposition 10(b): the bound E(pi) on the rounding error of one computed value, with the
+    normalisation errors at the worst values the study's validation admits."""
+    n = S + A + 2
+    c_eps = sum((gamma * (1 + EPS)) ** t for t in range(H))
+    theta = (1 + gamma_n(n)) ** (H + 1) * (1 + EPS_RHO)
+    under = 2 * n * ETA0 * c_eps
+    return theta * ((gamma_n(n) * c_eps**2 + gamma_n(S) * c_eps) * (1 + EPS_PI) * rbar + under)
+
+
 def rounding_bound(S: int, A: int, H: int, gamma: float, rbar: float) -> float:
-    """Proposition 10: |computed J - J| <= (gamma_{S+A+2} c_H^2 + gamma_S c_H) rbar (1 + 1e-3),
-    with c_H = sum_{t<H} gamma^t; an improvement is a difference of two such values."""
-    c_h = sum(gamma**t for t in range(H))
-    return 2.0 * (gamma_n(S + A + 2) * c_h**2 + gamma_n(S) * c_h) * rbar * 1.001
+    """Proposition 10(c) without its u |Delta| term, which the caller adds per row:
+    2 E + 2 u E."""
+    e = value_error(S, A, H, gamma, rbar)
+    return 2 * e * (1 + U)
 
 
 def rows(raw: Path, arm: str):
@@ -219,9 +233,14 @@ def main(raw: Path) -> None:
     print("# Numerical verification of the confirmatory results\n")
     print("Reference values are computed by backward induction in binary64. Proposition 10 "
           "(docs/derivations.md, Section 5) bounds the rounding error of a computed improvement "
-          "by B = 2 (gamma_{S+A+2} c_H^2 + gamma_S c_H) max|R| (1 + 1e-3) + u |Delta|, with "
-          "u = 2^-53, gamma_n = n u / (1 - n u) and c_H = sum_{t<H} gamma^t. A recorded decision "
-          "can depend on rounding only if a compared quantity lies within B of its threshold.\n")
+          "by B = E(pi_c) + E(pi_b) + u (|Delta| + E(pi_c) + E(pi_b)), where E is the bound "
+          "of its part (b), evaluated here with the largest normalisation errors the study's "
+          "validation "
+          "admits (3e-10 for the rows of P_pi, 1e-10 for a policy and for the start "
+          "distribution). To two significant digits B = 2 (gamma_{S+A+2} c_H^2 + gamma_S c_H) "
+          "max|R| + u |Delta|, with u = 2^-53, gamma_n = n u / (1 - n u) and c_H = "
+          "sum_{t<H} gamma^t. A recorded decision can depend on rounding only if a compared "
+          "quantity lies within B of its threshold.\n")
     print("## 1. Decisions within the rounding bound\n")
     print("| Arm | S | A | max abs reward | B (absolute) | rows | bound within B of the truth | "
           "truth within B of 0 | of 1e-9 VR | of 0.1 VR | C* within 1e-9 of 10 | "
@@ -301,10 +320,8 @@ def main(raw: Path) -> None:
     print(f"Normalisation: over 20 draws per arm and behaviour mix, the largest deviation of a "
           f"transition row's sum from one is {dev_p:.1e} and of a behaviour policy's row sum "
           f"{dev_pi:.1e}; a candidate row is uniform on k <= 5 actions, whose binary64 entries "
-          f"sum, in exact arithmetic, to one within {dev_c:.1e}. Row sums of P_pi up to 1 + eps "
-          f"multiply the bound by at most (1 + eps)^(2H), which Proposition 10's factor 1 + 1e-3 "
-          f"covers for eps up to 1e-6 at H = 50, far above these deviations and above the "
-          f"validation tolerance 1e-10.\n")
+          f"sum, in exact arithmetic, to one within {dev_c:.1e}. All are far below the worst "
+          f"cases (3e-10 and 1e-10) with which Proposition 10(b) is evaluated above.\n")
     MAC["nvdevp"] = sci(dev_p) if dev_p else "0"
     MAC["nvdevpi"] = sci(dev_pi) if dev_pi else "0"
     print(f"\nThe largest absolute reward over every draw of G2, G3, G5 and G6 and 300 draws of "

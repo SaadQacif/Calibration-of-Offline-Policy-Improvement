@@ -439,7 +439,7 @@ standard normal. Then $`\sigma_A^2 = \sigma^2 (1 + 1/K)`$, $`s = \sigma`$, $`\la
 ```
 
 At $`K = 10`$ this is 0.027, 0.076, 0.126 and 0.222 at $`\delta = 0.01, 0.05, 0.10, 0.20`$. An
-ensemble of ten perfect bootstrap members therefore misses 7.6% of the time at a nominal 5%, for
+ensemble of ten members with unbiased Gaussian errors therefore misses 7.6% of the time at a nominal 5%, for
 two reasons that do not depend on the MDP: the ensemble mean carries its own Monte Carlo error, and
 the normal quantile ignores that $`S`$ is estimated from ten values. The bound
 $`\bar Z - t_{K-1, 1-\delta} \sqrt{1 + 1/K}\, S`$ would remove both and has level exactly
@@ -580,7 +580,8 @@ mixture in which 8% of datasets have zero spread and a positive error: the miss 
 $`c`$ but stays above 0.05 for every inflation, tending to 0.08. Proposition 4 fitted to the
 pooled moments of such a mixture predicts a rate that inflation can drive to zero, which is the
 explicit counterexample to its Gaussian and independence assumptions. Finite-ensemble effects are
-the subject of Corollary 4: even with exact bootstrap members and no dependence, ten members give
+the subject of Corollary 4: even under the independent Gaussian ensemble model with unbiased
+members, ten members give
 $`0.076`$ at a nominal $`0.05`$.
 
 **Measured spread.** Because method 7's bound is $`\bar Z - z_{1-\delta} S`$, the spread of
@@ -704,52 +705,100 @@ datasets rather than against $`\delta`$ alone.
 
 **Deterministic evaluation with controlled numerical error.** Reference values are computed by
 dynamic programming over the known MDP, without simulation, in binary64 floating point. They are
-deterministic, and their rounding error is bounded as follows. Write $`u = 2^{-53}`$ for the unit
-roundoff, $`\gamma_n = n u / (1 - n u)`$ and $`c_H = \sum_{t<H} \gamma^t`$.
+deterministic, and their rounding error is bounded as follows.
 
-**Proposition 10 (rounding error of the reference values).** Let $`\bar R = \max_{s,a} |R(s,a)|`$
-and let $`\hat J(\pi)`$ be $`J_H(\pi)`$ computed by backward induction,
-$`V_k = r_\pi + \gamma P_\pi V_{k-1}`$, with $`P_\pi`$ and $`r_\pi`$ formed from the binary64
-entries of the MDP and the policy, in any order of summation, with every row of $`P_\pi`$ summing
-to at most $`1 + \epsilon`$ where $`H \epsilon \le 10^{-5}`$. If $`(S + A + 2) u < 1`$, then
+*Arithmetic model.* IEEE 754 binary64 with rounding to nearest and no overflow: for
+$`\mathrm{op} \in \{+, -, \times\}`$, $`\mathrm{fl}(x \,\mathrm{op}\, y) = (x \,\mathrm{op}\, y)(1 +
+\delta) + \eta`$ with $`|\delta| \le u = 2^{-53}`$, $`|\eta| \le \eta_0 = 2^{-1075}`$, and
+$`\eta = 0`$ for addition and subtraction (Higham, 2002, Section 2.2). For a computed inner
+product of length $`n`$, $`|\mathrm{fl}(x^\top y) - x^\top y| \le \gamma_n |x|^\top |y| + n\eta_0`$
+with $`\gamma_n = nu/(1 - nu)`$, in any order of summation (Higham, 2002, Section 3.1, with the
+underflow term of Section 2.2).
+
+*Inputs.* The stored binary64 entries $`P \ge 0`$, $`\pi \ge 0`$, $`R`$ and $`\rho_0 \ge 0`$ define
+the MDP whose value $`J_H(\pi)`$ is the reference. Write $`P_\pi(s, t) = \sum_a \pi(a \mid s) P(s, a,
+t)`$ and $`r_\pi(s) = \sum_a \pi(a \mid s) R(s, a)`$ in exact arithmetic, and let the normalisation
+errors be $`\epsilon = \max_s |\sum_t P_\pi(s, t) - 1|`$, $`\epsilon_\pi = \max_s |\sum_a \pi(a \mid s)
+- 1|`$ and $`\epsilon_\rho = |\sum_s \rho_0(s) - 1|`$. Let $`\bar R = \max_{s,a} |R(s,a)|`$,
+$`n = S + A + 2`$, $`c_H = \sum_{t<H} \gamma^t`$ and
+$`c_H^\epsilon = \sum_{t<H} (\gamma (1 + \epsilon))^t \le (1 + \epsilon)^{H-1} c_H`$.
+
+**Proposition 10 (rounding error of the reference values).** Let $`\hat J(\pi)`$ be $`J_H(\pi)`$
+computed by backward induction, $`V_k = r_\pi + \gamma P_\pi V_{k-1}`$ from $`V_0 = 0`$, followed by
+$`\rho_0^\top V_H`$, with $`P_\pi`$ and $`r_\pi`$ formed from the stored entries, and suppose
+$`nu < 1`$. With the accumulated factor $`\theta = (1 + \gamma_n)^{H+1} (1 + \epsilon_\rho)`$ and
+the underflow term $`U = 2 n \eta_0 c_H^\epsilon`$:
+
+(a) for exactly normalised inputs ($`\epsilon = \epsilon_\pi = \epsilon_\rho = 0`$),
 
 ```math
-|\hat J(\pi) - J_H(\pi)| \le \bigl(\gamma_{S+A+2}\, c_H^2 + \gamma_S\, c_H\bigr) \bar R\, (1 + \eta),
+|\hat J(\pi) - J_H(\pi)| \le (1 + \gamma_n)^{H+1} \bigl[(\gamma_n\, c_H^2 + \gamma_S\, c_H)\, \bar R + U\bigr];
 ```
 
-where $`\eta \le (1 + \gamma_{S+A+2})^H - 1`$, which is below $`10^{-10}`$ for every family here.
-A computed improvement $`\hat J(\pi_c) - \hat J(\pi_b)`$ is therefore within
-$`B = 2(\gamma_{S+A+2} c_H^2 + \gamma_S c_H)\bar R (1 + 10^{-3}) + u |\Delta|`$ of the true one.
+(b) in general,
 
-*Proof.* By the standard bound for a computed inner product of length $`n`$,
-$`|\mathrm{fl}(x^\top y) - x^\top y| \le \gamma_n |x|^\top |y|`$ (Higham, 2002, Section 3.1).
-Forming $`r_\pi(s)`$ and $`P_\pi(s, \cdot)`$ sums $`A`$ non-negative or bounded terms, the product
-$`P_\pi V`$ sums $`S`$, and the scaling by $`\gamma`$ and the addition of $`r_\pi`$ add two
-roundings; since $`\gamma_a + \gamma_b + \gamma_a \gamma_b \le \gamma_{a+b}`$, one step gives
+```math
+|\hat J(\pi) - J_H(\pi)| \le \theta \bigl[\bigl(\gamma_n\, (c_H^\epsilon)^2 + \gamma_S\, c_H^\epsilon\bigr)(1 + \epsilon_\pi)\, \bar R + U\bigr] =: E(\pi);
+```
+
+(c) a computed improvement satisfies
+$`|\hat\Delta - \Delta| \le E(\pi_c) + E(\pi_b) + u\,(|\Delta| + E(\pi_c) + E(\pi_b))`$.
+
+*Proof.* Write $`\bar R' = (1 + \epsilon_\pi)\bar R \ge \|r_\pi\|_\infty`$. By the inner-product
+bound, the computed $`\hat P_\pi`$ and $`\hat r_\pi`$ (sums of $`A`$ terms) satisfy
+$`|\hat P_\pi - P_\pi| \le \gamma_A P_\pi + A\eta_0`$ entrywise and
+$`|\hat r_\pi - r_\pi| \le \gamma_A \bar R' + A\eta_0`$, so the rows of $`|\hat P_\pi|`$ sum to at
+most $`(1 + \gamma_A)(1 + \epsilon)`$ plus underflow. The product $`\hat P_\pi \hat V_{k-1}`$ (sums
+of $`S`$ terms), the scaling by $`\gamma`$ and the addition of $`\hat r_\pi`$ add an error of at
+most $`\gamma_{S+2}`$ relative to the magnitudes involved, and
+$`\gamma_a + \gamma_b + \gamma_a\gamma_b \le \gamma_{a+b}`$. Hence one step gives
 $`\hat V_k = r_\pi + \gamma P_\pi \hat V_{k-1} + \xi_k`$ with
-$`\|\xi_k\|_\infty \le \gamma_{S+A+2}(\bar R + \gamma \|\hat V_{k-1}\|_\infty)`$. The error
-$`e_k = \hat V_k - V_k`$ satisfies $`e_k = \gamma P_\pi e_{k-1} + \xi_k`$, and $`P_\pi`$ is
-row-stochastic, so $`\|e_k\|_\infty \le \gamma \|e_{k-1}\|_\infty + \|\xi_k\|_\infty`$. With
-$`\|\hat V_{k-1}\|_\infty \le c_{k-1}\bar R + \|e_{k-1}\|_\infty`$ and
-$`\bar R + \gamma c_{k-1} \bar R = c_k \bar R`$, unrolling gives
-$`\|e_H\|_\infty \le \gamma_{S+A+2} \bar R \sum_{k=1}^{H} \gamma^{H-k} c_k\, (1 + \eta) \le
-\gamma_{S+A+2}\, c_H^2\, \bar R\, (1 + \eta)`$, where the factor $`1 + \eta`$ absorbs the terms in
-$`\|e_{k-1}\|_\infty`$. The final product with $`\rho_0`$ adds at most
-$`\gamma_S \|\hat V_H\|_\infty \le \gamma_S c_H \bar R (1 + \eta)`$. The subtraction of two values
-adds $`u|\Delta|`$ and second-order terms covered by the factor $`1 + 10^{-3}`$. If the rows of
-$`P_\pi`$ sum to at most $`1 + \epsilon`$ instead of exactly one, each step multiplies the
-propagated error and the norm of the values by at most $`1 + \epsilon`$, which multiplies the bound
-by at most $`(1 + \epsilon)^{2H} \le 1 + 3 H \epsilon`$, again inside that factor.
-$`\blacksquare`$
 
-The study's validation accepts rows of $`P`$ and of a policy that sum to one within
-$`10^{-10}`$, so $`\epsilon \le 3 \times 10^{-10}`$ at most; the inputs actually used are far
-closer: over 20 draws per arm and behaviour mix the largest deviation of a transition row's sum
-from one is $`6.7 \times 10^{-16}`$, of a behaviour policy's $`4.4 \times 10^{-16}`$, and the
-binary64 entries of a candidate row, uniform on at most five actions, sum to one within
-$`5.6 \times 10^{-17}`$ in exact arithmetic.
+```math
+\|\xi_k\|_\infty \le \gamma_n \bigl(\bar R' + \gamma (1 + \epsilon) \|\hat V_{k-1}\|_\infty\bigr) + 2 n \eta_0 .
+```
 
-With $`\gamma = 0.9`$, $`H = 50`$ and $`\bar R \le 1`$, $`B`$ is $`2.3 \times 10^{-13}`$ for G2,
+The error $`e_k = \hat V_k - V_k`$ satisfies $`e_k = \gamma P_\pi e_{k-1} + \xi_k`$, and
+$`\|P_\pi\|_\infty \le 1 + \epsilon`$, so $`\|e_k\|_\infty \le \gamma(1 + \epsilon)\|e_{k-1}\|_\infty
++ \|\xi_k\|_\infty`$. The exact values satisfy $`\|V_k\|_\infty \le c_k^\epsilon \bar R'`$, so
+$`\|\hat V_{k-1}\|_\infty \le c_{k-1}^\epsilon \bar R' + \|e_{k-1}\|_\infty`$, and
+$`\bar R' + \gamma(1 + \epsilon) c_{k-1}^\epsilon \bar R' = c_k^\epsilon \bar R'`$. Therefore
+
+```math
+\|e_k\|_\infty \le \gamma (1 + \epsilon)(1 + \gamma_n)\, \|e_{k-1}\|_\infty + \gamma_n c_k^\epsilon \bar R' + 2 n \eta_0 ,
+```
+
+and unrolling from $`e_0 = 0`$, with $`c_k^\epsilon \le c_H^\epsilon`$ and
+$`\sum_{k=1}^{H} (\gamma(1 + \epsilon))^{H-k} = c_H^\epsilon`$,
+
+```math
+\|e_H\|_\infty \le (1 + \gamma_n)^{H} \bigl[\gamma_n (c_H^\epsilon)^2 \bar R' + U\bigr].
+```
+
+The final inner product adds $`\gamma_S \|\rho_0\|_1 (\|V_H\|_\infty + \|e_H\|_\infty) + S\eta_0`$,
+and $`\|\rho_0\|_1 \le 1 + \epsilon_\rho`$; collecting the factors gives (b), and (a) is the case of
+zero normalisation errors. For (c), the computed difference of two computed values is their exact
+difference times $`1 + \delta`$ with $`|\delta| \le u`$. $`\blacksquare`$
+
+*Normalisation errors relative to an ideal MDP.* The reference is the MDP of the stored entries.
+If an ideal MDP, with rows summing exactly to one, differs from it by at most $`\rho`$ in the
+$`L_1`$ norm of each row of $`P_\pi`$ and by at most $`\rho_R`$ in each reward, the same recursion
+applied to the difference of the two value sequences gives
+$`|J_H^{\text{stored}}(\pi) - J_H^{\text{ideal}}(\pi)| \le c_H^\epsilon (\rho_R + \gamma \rho\,
+c_H \bar R')`$. The zero-spread check below uses this distinction for G5.
+
+*Size for this study.* The validation accepts rows of $`P`$, of a policy and $`\rho_0`$ that sum
+to one within $`10^{-10}`$, so $`\epsilon \le 3 \times 10^{-10}`$ and
+$`\epsilon_\pi, \epsilon_\rho \le 10^{-10}`$; `scripts/numerical_verification.py` evaluates (b) and
+(c) with these worst-case values. The inputs actually used are far closer: over 20 draws per arm and
+behaviour mix the largest deviation of a transition row's sum from one is
+$`6.7 \times 10^{-16}`$, of a behaviour policy's $`4.4 \times 10^{-16}`$, and the binary64 entries of
+a candidate row, uniform on at most five actions, sum to one within $`5.6 \times 10^{-17}`$ in
+exact arithmetic. With $`\gamma = 0.9`$ and $`H = 50`$ the factor $`\theta (1 + \epsilon)^{2(H-1)}(1 +
+\epsilon_\pi)`$ is below $`1 + 10^{-7}`$ and the underflow term below $`10^{-300}`$, so (c) is,
+to two significant digits, $`2(\gamma_n c_H^2 + \gamma_S c_H)\bar R + u|\Delta|`$.
+
+With $`\bar R \le 1`$, the bound $`B`$ of (c) on a computed improvement is $`2.3 \times 10^{-13}`$ for G2,
 $`8.4 \times 10^{-13}`$ for G3, $`4.7 \times 10^{-13}`$ for the G4 arms, $`1.7 \times 10^{-12}`$ for
 G5 and $`1.4 \times 10^{-12}`$ for G6. `scripts/numerical_verification.py` (output in
 `results/numerical_verification.md`) evaluates $`B`$ on every recorded confirmatory row and lists
@@ -1035,4 +1084,5 @@ full, the case $`k = 0`$ was added to Proposition 7, the estimate of $`q`$ was s
 exact formula, and Section 5 gained Proposition 10 with the confirmatory rounding check. Later the
 same day the zero-spread check was restated for the ideal and the binary64 G5 separately, the
 flagged decisions were rechecked at all four levels, and Proposition 10 gained the normalisation
-tolerance.
+tolerance. On 2027-01-02 Proposition 10 was restated with its arithmetic model, separate bounds
+for exactly and approximately normalised inputs and an explicit accumulated factor.
