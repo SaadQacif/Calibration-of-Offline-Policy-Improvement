@@ -13,38 +13,42 @@ Reference values are computed by backward induction in binary64. Proposition 10 
 | G4c10 | 15 | 3 | 1 | 4.7e-13 | 120,000 | 0 | 0 | 0 | 0 | 0 | 8.3e-08 |
 | G5 | 64 | 4 | 1 | 1.7e-12 | 120,000 | 96 | 40 | 0 | 0 | 0 | 0.0e+00 |
 | G6 | 50 | 5 | 1 | 1.4e-12 | 120,000 | 0 | 0 | 0 | 0 | 0 | 1.9e-08 |
+Normalisation: over 20 draws per arm and behaviour mix, the largest deviation of a transition row's sum from one is 6.7e-16 and of a behaviour policy's row sum 4.4e-16; a candidate row is uniform on k <= 5 actions, whose binary64 entries sum, in exact arithmetic, to one within 5.6e-17. Row sums of P_pi up to 1 + eps multiply the bound by at most (1 + eps)^(2H), which Proposition 10's factor 1 + 1e-3 covers for eps up to 1e-6 at H = 50, far above these deviations and above the validation tolerance 1e-10.
+
 
 The largest absolute reward over every draw of G2, G3, G5 and G6 and 300 draws of each G4 arm is 1.0000, so max|R| <= 1 is used for every arm.
 
 ## 2. Flagged datasets recomputed in rational arithmetic
 
-| Arm | eps | n | replicate | computed Delta | exact Delta | candidate equals behaviour policy | methods whose recorded miss at 0.05 differs from the exact one |
-|---|---|---|---|---|---|---|---|
-| G5 | 1 | 50 | 56 | 0.000e+00 | 0.000e+00 | yes | none |
-| G5 | 1 | 50 | 562 | 0.000e+00 | 0.000e+00 | yes | none |
-| G5 | 1 | 50 | 597 | 0.000e+00 | 0.000e+00 | yes | none |
-| G5 | 1 | 50 | 687 | 0.000e+00 | 0.000e+00 | yes | none |
-| G5 | 1 | 50 | 726 | 0.000e+00 | 0.000e+00 | yes | none |
-| G5 | 1 | 50 | 790 | 0.000e+00 | 0.000e+00 | yes | none |
-| G5 | 1 | 50 | 806 | 0.000e+00 | 0.000e+00 | yes | none |
-| G5 | 1 | 50 | 991 | 0.000e+00 | 0.000e+00 | yes | none |
+The true improvement of every flagged dataset is recomputed in rational arithmetic, exactly for the binary64 MDP and policies the study used, and every recorded miss indicator on it, at each of the four levels and for every method, is compared with the indicator against the exact improvement. The methods' bounds are taken as recorded: this section checks the truth, Section 3 the ensembles' bounds.
 
-Recorded miss indicators at delta = 0.05 that differ from the exact ones: 0.
+| Arm | eps | n | replicate | computed Delta | exact Delta | candidate equals behaviour policy | indicators compared | indicators that differ |
+|---|---|---|---|---|---|---|---|---|
+| G5 | 1 | 50 | 56 | 0.000e+00 | 0.000e+00 | yes | 20 | none |
+| G5 | 1 | 50 | 562 | 0.000e+00 | 0.000e+00 | yes | 20 | none |
+| G5 | 1 | 50 | 597 | 0.000e+00 | 0.000e+00 | yes | 20 | none |
+| G5 | 1 | 50 | 687 | 0.000e+00 | 0.000e+00 | yes | 20 | none |
+| G5 | 1 | 50 | 726 | 0.000e+00 | 0.000e+00 | yes | 20 | none |
+| G5 | 1 | 50 | 790 | 0.000e+00 | 0.000e+00 | yes | 20 | none |
+| G5 | 1 | 50 | 806 | 0.000e+00 | 0.000e+00 | yes | 20 | none |
+| G5 | 1 | 50 | 991 | 0.000e+00 | 0.000e+00 | yes | 20 | none |
+
+Of 160 finite recorded miss indicators on the flagged datasets, at all four levels, 0 differ from the indicator against the exact improvement.
 
 ## 3. Zero ensemble spread in exact arithmetic, G5
 
-| Method | zero spread (S <= 1e-12 VR) | exactly zero (condition or rational check) | misses, recorded | misses, exact | certifications, recorded | certifications, exact | false certifications, recorded | false certifications, exact |
-|---|---|---|---|---|---|---|---|---|
-| ensemble_independent | 1,668 | 1,668 | 778 | 778 | 0 | 0 | 0 | 0 |
-| ensemble_shared | 1,668 | 1,667 | 778 | 778 | 35 | 0 | 10 | 0 |
+Each G5 dataset with zero recorded spread is classed by the first check that applies. (a) The candidate equals the behaviour policy, so every member's estimate is exactly zero for the binary64 MDP itself. (b) In every one of the ten bootstrap models, no state reachable from the start pays a non-zero entry reward: then, for the gridworld as defined, every reachable pair costs the step cost exactly and every member's estimate is exactly zero; the binary64 MDP stores those costs with an exact error at most e, so each member's estimate for it is at most 2 c_H e in magnitude. (c) The ten members' estimates, evaluated in rational arithmetic for the binary64 MDP, are equal (method 7 only). Otherwise the recorded values are kept.
 
-Checked directly in rational arithmetic, eps 1.0, n 200, replicate 879: the ten members' estimates are equal in rational arithmetic, 0.000e+00, so the spread is exactly zero.
+| Method | zero spread (S <= 1e-12 VR) | (a) | (b) | (c) | none | misses, recorded | misses, exact | certifications, recorded | certifications, exact | false certifications, recorded | false certifications, exact |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ensemble_independent | 1,668 | 8 | 1,659 | 1 | 0 | 778 | 778 | 0 | 0 | 0 | 0 |
+| ensemble_shared | 1,668 | 8 | 1,659 | 0 | 1 | 778 | 778 | 35 | 0 | 10 | 0 |
 
-Zero-spread datasets where neither check applies (their decisions are taken as recorded):
+Zero-spread datasets where no check applies (their decisions are taken as recorded):
 
-- ensemble_shared: eps 1.0, n 200, replicate 879, recorded S = 0.0e+00 VR, bound 0.0e+00 VR, Delta -5.35e-04 VR
+- ensemble_shared: eps 1.0, n 200, replicate 879, recorded bound 0.0e+00 VR, Delta -5.35e-04 VR
 
-On the datasets where a check holds, every member's estimate of the improvement is exactly zero, so the exact bound is zero and a recorded bound of order 1e-16 on either side of zero is rounding. The miss counts do not change, because the true improvement of each of these datasets is either exactly zero (Section 2), where a zero bound does not miss, or at least 5.5e-07 of the value range from zero, more than 10^4 times the rounding bound. The certifications of the shared-target ensemble on these datasets rest only on a positive rounding error and disappear in exact arithmetic. For a dataset left to the recorded values, the recorded bound is exactly 0.0 and the truth is as far from it as above, so its miss does not depend on rounding either.
+The largest exact deviation of a reachable binary64 cost from the ideal step cost in class (b) is e = 1.20e-16, so each member's estimate for the binary64 MDP is at most 2 c_H e = 2.39e-15 in magnitude, before the rounding of its own evaluation (Proposition 10); the largest recorded bound in magnitude in class (b) is 3.37e-16. "Exact" in the table means the ideal gridworld for class (b) and the binary64 MDP for classes (a) and (c). The miss counts do not change, because the true improvement of each of these datasets is either exactly zero (Section 2), where a zero bound does not miss, or at least 5.5e-07 of the value range from zero, far beyond both effects. The certifications of the shared-target ensemble on these datasets do not occur for the ideal gridworld: in the study their sign is set by the binary64 representation of G5's step cost and by rounding, not by the data. For a dataset left to the recorded values, the recorded bound is exactly 0.0 and the truth is as far from it as above, so its miss does not depend on rounding either.
 
 ## 4. Constant improvements in the matched arm (Proposition 7a)
 

@@ -172,7 +172,13 @@ def exact_member_deltas(problem, cert, method_index: int, arm: str, i: int, j: i
     return out
 
 
-def constant_reward_on_reachable(problem, sup: np.ndarray, pis) -> bool:
+# heldout.g5: step_reward = -0.01; slip 0.2, split as 1 - slip and slip / 3
+G5_STEP = Fraction(-1, 100)
+
+
+def reachable(problem, sup: np.ndarray, pis) -> tuple[np.ndarray, np.ndarray]:
+    """States reachable from the start in one bootstrap model, moving only by actions that the
+    given policies use, and the boolean array of those actions."""
     S, A = problem.n_states, problem.n_actions
     used = np.zeros((S, A), dtype=bool)
     for p in pis:
@@ -186,18 +192,26 @@ def constant_reward_on_reachable(problem, sup: np.ndarray, pis) -> bool:
                 nxt |= sup[s * A + a]
         frontier = nxt & ~reach
         reach |= nxt
-    c = problem.pair_reward[reach][used[reach]]
-    # equal up to the rounding of the family's own definition: G5 stores the step cost of a
-    # pair as sum_b p_b * step, which is step in exact arithmetic but can differ from it by a
-    # few hundred ulps in binary64 (at most 1.2e-14 relative on G5); 1e-12 is far below any
-    # real difference between its rewards (the smallest is 0.01)
-    if c.size and not np.allclose(c, c[0], rtol=1e-12, atol=0.0):
-        return False
-    if problem.entry_reward is not None:
-        u = problem.entry_reward[reach]
-        if u.size and not np.all(u == u[0]):
-            return False
-    return True
+    return reach, used
+
+
+def ideal_zero(problem, sup: np.ndarray, pis) -> tuple[bool, Fraction]:
+    """The sufficient condition for one G5 bootstrap model, for the gridworld as defined.
+
+    In the ideal G5 every valid pair of a non-goal state has cost c(s, a) = sum_b p_b step = step,
+    because the move probabilities 1 - slip and slip / 3 sum to one, and entering the goal pays
+    its reward u = 1. If no state reachable in the model has a non-zero entry reward, every
+    reachable pair pays the step cost, every policy has the value step c_H there, and the
+    member's estimate of the improvement is exactly zero. The check on u is exact (u is 0.0 or
+    1.0 in binary64). The second value is the largest exact difference between a reachable
+    pair's binary64 cost and the ideal step cost, which bounds the binary64 model's deviation."""
+    reach, used = reachable(problem, sup, pis)
+    u = problem.entry_reward
+    if u is None or np.any(u[reach] != 0.0):
+        return False, Fraction(0)
+    dev = max((abs(Fraction(float(c)) - G5_STEP)
+               for c in problem.pair_reward[reach][used[reach]]), default=Fraction(0))
+    return True, dev
 
 
 def main(raw: Path) -> None:
@@ -271,16 +285,42 @@ def main(raw: Path) -> None:
             for i in range(len(cf.EPS_GRID)):
                 worst_r = max(worst_r, float(np.abs(cf.environment(arm, i, 0, rep).mdp.R).max()))
     assert worst_r <= 1.0, worst_r
+    # Proposition 10 allows rows of P and of the policies to sum to 1 within the validation
+    # tolerance; record how far the study's own inputs are from exact normalisation
+    dev_p = dev_pi = 0.0
+    for arm in cf.ARMS:
+        for rep in range(0, cf.R, max(cf.R // 20, 1)):
+            for i in range(len(cf.EPS_GRID)):
+                env = cf.environment(arm, i, 0, rep)
+                P = np.asarray(env.mdp.P)
+                dev_p = max(dev_p, float(np.abs(P.sum(axis=2) - 1.0)[env.mdp.valid].max()))
+                pi_b = behaviour_policy(env.pi_ref, env.mdp, cf.EPS_GRID[i])
+                dev_pi = max(dev_pi, float(np.abs(pi_b.sum(axis=1) - 1.0).max()))
+    dev_c = float(max(abs(k * Fraction(1.0 / k) - 1) for k in range(1, 6)))
+    print(f"Normalisation: over 20 draws per arm and behaviour mix, the largest deviation of a "
+          f"transition row's sum from one is {dev_p:.1e} and of a behaviour policy's row sum "
+          f"{dev_pi:.1e}; a candidate row is uniform on k <= 5 actions, whose binary64 entries "
+          f"sum, in exact arithmetic, to one within {dev_c:.1e}. Row sums of P_pi up to 1 + eps "
+          f"multiply the bound by at most (1 + eps)^(2H), which Proposition 10's factor 1 + 1e-3 "
+          f"covers for eps up to 1e-6 at H = 50, far above these deviations and above the "
+          f"validation tolerance 1e-10.\n")
+    MAC["nvdevp"] = sci(dev_p) if dev_p else "0"
+    MAC["nvdevpi"] = sci(dev_pi) if dev_pi else "0"
     print(f"\nThe largest absolute reward over every draw of G2, G3, G5 and G6 and 300 draws of "
           f"each G4 arm is {worst_r:.4f}, so max|R| <= 1 is used for every arm.\n")
 
     print("## 2. Flagged datasets recomputed in rational arithmetic\n")
     names = [m.name for m in cf.methods()]
+    print("The true improvement of every flagged dataset is recomputed in rational arithmetic, "
+          "exactly for the binary64 MDP and policies the study used, and every recorded miss "
+          "indicator on it, at each of the four levels and for every method, is compared with "
+          "the indicator against the exact improvement. The methods' bounds are taken as "
+          "recorded: this section checks the truth, Section 3 the ensembles' bounds.\n")
     print("| Arm | eps | n | replicate | computed Delta | exact Delta | "
-          "candidate equals behaviour "
-          "policy | methods whose recorded miss at 0.05 differs from the exact one |")
-    print("|---|---|---|---|---|---|---|---|")
+          "candidate equals behaviour policy | indicators compared | indicators that differ |")
+    print("|---|---|---|---|---|---|---|---|---|")
     changed = 0
+    compared = 0
     for (arm, i, j, rep), rs in sorted(flagged.items()):
         mdp, pi_b, pi_c, problem, cert = reconstruct(arm, i, j, rep)
         exact = exact_value(mdp, pi_c) - exact_value(mdp, pi_b)
@@ -289,41 +329,44 @@ def main(raw: Path) -> None:
         for r in rs:
             if r["failed"] == "True":
                 continue
-            lb = float(r["lb_0.05"])
-            rec = lb > d
-            if r["method"].startswith("ensemble") and r["method"] != cf.CALIBRATED:
-                k = names.index(r["method"])
-                sups = member_supports(problem, cert, k, arm, i, j, rep)
-                if all(constant_reward_on_reachable(problem, s, [pi_c, pi_b]) for s in sups):
-                    lb_exact = Fraction(0)  # every member's estimate is exactly zero
-                else:
-                    lb_exact = Fraction(lb)
-            else:
-                lb_exact = Fraction(lb) if np.isfinite(lb) else None
-            ex = lb_exact is not None and lb_exact > exact
-            if ex != rec:
-                diffs.append(f"{r['method']} (recorded {int(rec)}, exact {int(ex)})")
+            for dd in cf.DELTAS:
+                lb = float(r[f"lb_{dd:g}"])
+                if not np.isfinite(lb):
+                    continue
+                compared += 1
+                if (lb > d) != (Fraction(lb) > exact):
+                    diffs.append(f"{r['method']} at {dd:g}")
         changed += len(diffs)
         same = bool(np.array_equal(pi_c, pi_b))
         print(f"| {arm} | {cf.EPS_GRID[i]:g} | {cf.N_GRID[j]} | {rep} | {d:.3e} | "
-              f"{float(exact):.3e} | {'yes' if same else 'no'} | "
+              f"{float(exact):.3e} | {'yes' if same else 'no'} | {len(rs) * len(cf.DELTAS)} | "
               f"{'; '.join(diffs) if diffs else 'none'} |")
-    print("\nRecorded miss indicators at delta = 0.05 that differ from the exact ones: "
-          f"{changed}.\n")
+    print(f"\nOf {compared} finite recorded miss indicators on the flagged datasets, at all four "
+          f"levels, {changed} differ from the indicator against the exact improvement.\n")
     MAC["nvflagged"] = str(len(flagged))
     MAC["nvchanged"] = str(changed)
 
     print("## 3. Zero ensemble spread in exact arithmetic, G5\n")
+    print("Each G5 dataset with zero recorded spread is classed by the first check that applies. "
+          "(a) The candidate equals the behaviour policy, so every member's estimate is exactly "
+          "zero for the binary64 MDP itself. (b) In every one of the ten bootstrap models, no "
+          "state reachable from the start pays a non-zero entry reward: then, for the gridworld "
+          "as defined, every reachable pair costs the step cost exactly and every member's "
+          "estimate is exactly zero; the binary64 MDP stores those costs with an exact error "
+          "at most e, so each member's estimate for it is at most 2 c_H e in magnitude. (c) The "
+          "ten members' estimates, evaluated in rational arithmetic for the binary64 MDP, are "
+          "equal (method 7 only). Otherwise the recorded values are kept.\n")
     zz = float(norm.ppf(0.95) - norm.ppf(0.80))
+    c_h = sum(0.9**t for t in range(50))
     out = {}
     others: list[str] = []
-    notes: list[str] = []
-    lb_exact_value = None
     min_nonzero = np.inf
+    max_dev = Fraction(0)
+    max_lb = 0.0
     for method in ("ensemble_independent", "ensemble_shared"):
         k = names.index(method)
-        zero = exact_zero = 0
-        rec_miss = ex_miss = rec_cert = ex_cert = rec_fc = ex_fc = 0
+        tally = dict(zero=0, a=0, b=0, c=0, none=0, miss=0, miss_ideal=0, cert=0, cert_ideal=0,
+                     fc=0, fc_ideal=0)
         for r in rows(raw, "G5"):
             if r["method"] != method or r["failed"] == "True":
                 continue
@@ -331,68 +374,79 @@ def main(raw: Path) -> None:
             lb05, lb20 = float(r["lb_0.05"]), float(r["lb_0.2"])
             if (lb20 - lb05) / zz > 1e-12 * vr:
                 continue
-            zero += 1
+            tally["zero"] += 1
             i, j = cf.EPS_GRID.index(float(r["eps"])), cf.N_GRID.index(int(r["n"]))
             rep = int(r["replicate"])
             mdp, pi_b, pi_c, problem, cert = reconstruct("G5", i, j, rep)
-            sups = member_supports(problem, cert, k, "G5", i, j, rep)
             d = float(r["delta_true"])
             if d != 0:
                 min_nonzero = min(min_nonzero, abs(d) / vr)
-            ok = bool(np.array_equal(pi_c, pi_b)) or all(
-                constant_reward_on_reachable(problem, s, [pi_c, pi_b]) for s in sups)
-            exact_zero += ok
-            if not ok and method == "ensemble_independent":
-                ex = exact_member_deltas(problem, cert, k, "G5", i, j, rep, pi_c, pi_b)
-                if all(x == ex[0] for x in ex):
-                    ok = True
-                    lb_exact_value = ex[0]
-                    exact_zero += 1
-                    notes.append(f"eps {r['eps']}, n {r['n']}, replicate {rep}: the ten members' "
-                                 f"estimates are equal in rational arithmetic, "
-                                 f"{float(ex[0]):.3e}, so the spread is exactly zero")
-            if not ok:
-                S_rec = (lb20 - lb05) / zz
-                others.append(f"{method}: eps {r['eps']}, n {r['n']}, replicate {rep}, "
-                              f"recorded S = {S_rec / vr:.1e} VR, bound {lb05 / vr:.1e} VR, "
-                              f"Delta {d / vr:.2e} VR")
-            rec_miss += lb05 > d
-            rec_cert += lb05 > 0
-            rec_fc += (lb05 > 0) and d <= 1e-9 * vr
-            lbx = (float(lb_exact_value) if lb_exact_value is not None else 0.0) if ok else lb05
-            lb_exact_value = None
-            ex_miss += lbx > d
-            ex_cert += lbx > 0
-            ex_fc += (lbx > 0) and d <= 1e-9 * vr
-        out[method] = (zero, exact_zero, rec_miss, ex_miss, rec_cert, ex_cert, rec_fc, ex_fc)
+            lb_ideal: float | None = None
+            if np.array_equal(pi_c, pi_b):
+                tally["a"] += 1
+                lb_ideal = 0.0
+            else:
+                sups = member_supports(problem, cert, k, "G5", i, j, rep)
+                checks = [ideal_zero(problem, sp_, [pi_c, pi_b]) for sp_ in sups]
+                if all(ok for ok, _ in checks):
+                    tally["b"] += 1
+                    lb_ideal = 0.0
+                    max_dev = max([max_dev] + [dv for _, dv in checks])
+                    max_lb = max(max_lb, abs(lb05))
+                elif method == "ensemble_independent":
+                    ex = exact_member_deltas(problem, cert, k, "G5", i, j, rep, pi_c, pi_b)
+                    if all(x == ex[0] for x in ex):
+                        tally["c"] += 1
+                        lb_ideal = float(ex[0])
+            if lb_ideal is None:
+                tally["none"] += 1
+                lb_ideal = lb05
+                others.append(f"{method}: eps {r['eps']}, n {r['n']}, replicate {rep}, recorded "
+                              f"bound {lb05 / vr:.1e} VR, Delta {d / vr:.2e} VR")
+            tally["miss"] += lb05 > d
+            tally["miss_ideal"] += lb_ideal > d
+            tally["cert"] += lb05 > 0
+            tally["cert_ideal"] += lb_ideal > 0
+            tally["fc"] += (lb05 > 0) and d <= 1e-9 * vr
+            tally["fc_ideal"] += (lb_ideal > 0) and d <= 1e-9 * vr
+        out[method] = tally
         key = "Indep" if method == "ensemble_independent" else "Shared"
-        MAC[f"nvzero{key}"] = f"{zero:,}"
-        MAC[f"nvexactzero{key}"] = f"{exact_zero:,}"
-        MAC[f"nvroundcert{key}"] = str(rec_cert - ex_cert)
-        MAC[f"nvroundfc{key}"] = str(rec_fc - ex_fc)
-    print("| Method | zero spread (S <= 1e-12 VR) | exactly zero (condition or rational check) | "
-          "misses, recorded | misses, exact | certifications, recorded | certifications, exact "
-          "| false certifications, recorded | false certifications, exact |")
-    print("|---|---|---|---|---|---|---|---|---|")
-    for method, v in out.items():
-        print(f"| {method} | " + " | ".join(f"{x:,}" for x in v) + " |")
-    for note in notes:
-        print(f"\nChecked directly in rational arithmetic, {note}.")
+        MAC[f"nvzero{key}"] = f"{tally['zero']:,}"
+        MAC[f"nvexactzero{key}"] = f"{tally['zero'] - tally['none']:,}"
+        MAC[f"nvroundcert{key}"] = str(tally["cert"] - tally["cert_ideal"])
+        MAC[f"nvroundfc{key}"] = str(tally["fc"] - tally["fc_ideal"])
+    print("| Method | zero spread (S <= 1e-12 VR) | (a) | (b) | (c) | none | misses, recorded | "
+          "misses, exact | certifications, recorded | certifications, exact | "
+          "false certifications, recorded | false certifications, exact |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for method, t in out.items():
+        cells = [t[x] for x in ("zero", "a", "b", "c", "none", "miss", "miss_ideal", "cert",
+                                "cert_ideal", "fc", "fc_ideal")]
+        print(f"| {method} | " + " | ".join(f"{x:,}" for x in cells) + " |")
     if others:
-        print("\nZero-spread datasets where neither check applies (their decisions are taken as "
+        print("\nZero-spread datasets where no check applies (their decisions are taken as "
               "recorded):\n")
         for o in others:
             print(f"- {o}")
-    print("\nOn the datasets where a check holds, every member's estimate of the improvement is "
-          "exactly zero, so the exact bound is zero and a recorded bound of order 1e-16 on "
-          "either side of zero is rounding. The miss counts do not change, because the true "
-          "improvement of each of these datasets is either exactly zero (Section 2), where a "
-          f"zero bound does not miss, or at least {min_nonzero:.1e} of the value range from zero, "
-          "more than 10^4 times the rounding bound. The certifications of the shared-target "
-          "ensemble on these datasets rest only on a positive rounding error and disappear in "
-          "exact arithmetic. For a dataset left to the recorded values, the recorded bound is "
-          "exactly 0.0 and the truth is as far from it as above, so its miss does not depend "
-          "on rounding either.\n")
+    e = float(max_dev)
+    b_g5 = rounding_bound(64, 4, 50, 0.9, 1.0)
+    assert max_lb <= 2 * c_h * e + b_g5, (max_lb, 2 * c_h * e + b_g5)
+    print(f"\nThe largest exact deviation of a reachable binary64 cost from the ideal step cost "
+          f"in class (b) is e = {e:.2e}, so each member's estimate for the binary64 MDP is at "
+          f"most 2 c_H e = {2 * c_h * e:.2e} in magnitude, before the rounding of its own "
+          f"evaluation (Proposition 10), and every recorded bound in class (b) lies within that "
+          f"sum of zero. \"Exact\" in the table means the ideal gridworld for class (b) and "
+          f"the binary64 MDP for classes (a) and (c). The miss counts do not change, because the "
+          f"true improvement of each of these datasets is either exactly zero (Section 2), where "
+          f"a zero bound does not miss, or at least {min_nonzero:.1e} of the value range from "
+          f"zero, far beyond both effects. The certifications of the shared-target ensemble on "
+          f"these datasets do not occur for the ideal gridworld: in the study their sign is set "
+          f"by the binary64 representation of G5's step cost and by rounding, not by the data. "
+          f"For a dataset left to the recorded values, the recorded bound is exactly 0.0 and "
+          f"the truth is as far from it as above, so its miss does not depend on rounding "
+          f"either.\n")
+    MAC["nvstepdev"] = sci(e)
+    MAC["nvmemberbound"] = sci(2 * c_h * e)
     MAC["nvminnonzero"] = sci(min_nonzero)
     section_constant(raw)
     write_tex()

@@ -37,12 +37,10 @@ def test_every_generated_macro_used_is_defined():
 def test_numerical_macros_match_the_verification_report():
     d = _defined()
     report = (ROOT / "results" / "numerical_verification.md").read_text()
-    assert f"differ from the exact ones: {d['nvchanged']}." in report
+    assert f"levels, {d['nvchanged']} differ from the indicator against the exact" in report
     assert f"upper confidence bound on the cell's q is {d['nvqcell']}" in report
-    shared = re.search(r"\| ensemble_shared \| ([\d,]+) \| ([\d,]+) \| [\d,]+ \| [\d,]+ \| "
-                       r"([\d,]+) \| ([\d,]+) \| ([\d,]+) \| ([\d,]+) \|", report)
-    assert shared
-    rec_cert, ex_cert, rec_fc, ex_fc = (int(shared.group(i).replace(",", ""))
-                                        for i in (3, 4, 5, 6))
+    line = next(x for x in report.splitlines() if x.startswith("| ensemble_shared |"))
+    cells = [int(c.replace(",", "")) for c in line.strip("| ").split(" | ")[1:]]
+    rec_cert, ex_cert, rec_fc, ex_fc = cells[7], cells[8], cells[9], cells[10]
     assert int(d["nvroundcertShared"]) == rec_cert - ex_cert
     assert int(d["nvroundfcShared"]) == rec_fc - ex_fc

@@ -710,7 +710,8 @@ roundoff, $`\gamma_n = n u / (1 - n u)`$ and $`c_H = \sum_{t<H} \gamma^t`$.
 **Proposition 10 (rounding error of the reference values).** Let $`\bar R = \max_{s,a} |R(s,a)|`$
 and let $`\hat J(\pi)`$ be $`J_H(\pi)`$ computed by backward induction,
 $`V_k = r_\pi + \gamma P_\pi V_{k-1}`$, with $`P_\pi`$ and $`r_\pi`$ formed from the binary64
-entries of the MDP and the policy, in any order of summation. If $`(S + A + 2) u < 1`$, then
+entries of the MDP and the policy, in any order of summation, with every row of $`P_\pi`$ summing
+to at most $`1 + \epsilon`$ where $`H \epsilon \le 10^{-5}`$. If $`(S + A + 2) u < 1`$, then
 
 ```math
 |\hat J(\pi) - J_H(\pi)| \le \bigl(\gamma_{S+A+2}\, c_H^2 + \gamma_S\, c_H\bigr) \bar R\, (1 + \eta),
@@ -735,7 +736,18 @@ $`\|e_H\|_\infty \le \gamma_{S+A+2} \bar R \sum_{k=1}^{H} \gamma^{H-k} c_k\, (1 
 \gamma_{S+A+2}\, c_H^2\, \bar R\, (1 + \eta)`$, where the factor $`1 + \eta`$ absorbs the terms in
 $`\|e_{k-1}\|_\infty`$. The final product with $`\rho_0`$ adds at most
 $`\gamma_S \|\hat V_H\|_\infty \le \gamma_S c_H \bar R (1 + \eta)`$. The subtraction of two values
-adds $`u|\Delta|`$ and second-order terms covered by the factor $`1 + 10^{-3}`$. $`\blacksquare`$
+adds $`u|\Delta|`$ and second-order terms covered by the factor $`1 + 10^{-3}`$. If the rows of
+$`P_\pi`$ sum to at most $`1 + \epsilon`$ instead of exactly one, each step multiplies the
+propagated error and the norm of the values by at most $`1 + \epsilon`$, which multiplies the bound
+by at most $`(1 + \epsilon)^{2H} \le 1 + 3 H \epsilon`$, again inside that factor.
+$`\blacksquare`$
+
+The study's validation accepts rows of $`P`$ and of a policy that sum to one within
+$`10^{-10}`$, so $`\epsilon \le 3 \times 10^{-10}`$ at most; the inputs actually used are far
+closer: over 20 draws per arm and behaviour mix the largest deviation of a transition row's sum
+from one is $`6.7 \times 10^{-16}`$, of a behaviour policy's $`4.4 \times 10^{-16}`$, and the
+binary64 entries of a candidate row, uniform on at most five actions, sum to one within
+$`5.6 \times 10^{-17}`$ in exact arithmetic.
 
 With $`\gamma = 0.9`$, $`H = 50`$ and $`\bar R \le 1`$, $`B`$ is $`2.3 \times 10^{-13}`$ for G2,
 $`8.4 \times 10^{-13}`$ for G3, $`4.7 \times 10^{-13}`$ for the G4 arms, $`1.7 \times 10^{-12}`$ for
@@ -747,17 +759,36 @@ threshold, and no concentrability lies within a relative $`10^{-9}`$ of the low-
 the closest bound to the truth is $`1.7 \times 10^{-8}`$ of the value range. On G5, eight datasets,
 all at $`\varepsilon = 1`$ and $`n = 50`$, have a computed improvement of exactly zero because the
 candidate is the uniform behaviour policy itself (Proposition 7a(b)); recomputed in rational
-arithmetic their improvement is exactly zero, and no recorded miss on them differs from the exact
-one. For the G5 datasets with zero ensemble spread, the same script shows that the spread is zero in
-exact arithmetic on all 1,668 for method 7 and on 1,667 for method 8, either because in every
-bootstrap model each state reachable from the start pays the same step cost for every action, so
-that every policy has the same value there, or by direct evaluation of the ten members in rational
-arithmetic. The exact bound is then zero, and the recorded bounds of order $`10^{-16}`$ on either
-side of zero are rounding. No miss changes, since those datasets' improvements are exactly zero or
-at least $`5.5 \times 10^{-7}`$ of the value range from it; but the 35 certifications of method 8
-on these datasets, 10 of them false, rest only on a positive rounding error and do not occur in
-exact arithmetic. No statistical conclusion depends on rounding: the confirmatory decisions use
-miss indicators, and none changes.
+arithmetic their improvement is exactly zero, and none of the 160 finite recorded miss indicators
+on them, at any of the four levels and for any method, differs from the indicator against the exact
+improvement.
+
+**Zero ensemble spread.** For the G5 datasets with zero ensemble spread the question is whether
+the ten members' estimates are equal in exact arithmetic, and the answer depends on which MDP is
+meant. Let the ideal G5 be the gridworld as defined, with move probabilities $`1 - \text{slip}`$ and
+$`\text{slip}/3`$, which sum to one, a step cost of exactly $`-1/100`$ on every pair of a non-goal
+state and an entry reward of one at the goal; the binary64 G5 stores these numbers, and its pair
+costs, formed as $`\sum_b p_b \cdot \text{step}`$, differ from $`-1/100`$ by a few units in the last
+place. *Claim.* If in a bootstrap model no state reachable from the start under the actions the two
+policies use has a non-zero entry reward, then in the ideal G5 every policy has the value
+$`-c_H/100`$ in that model, so the member's estimate of the improvement is exactly zero; in the
+binary64 G5 its absolute value is at most $`2 c_H e`$, where $`e`$ is the largest exact difference
+between a reachable pair's binary64 cost and $`-1/100`$. *Proof.* Every reachable pair pays
+$`c(s,a) + \sum_{s'} \hat P(s' \mid s, a)\, u(s')`$ with $`u = 0`$ on the reachable set, which is
+$`-1/100`$ exactly in the ideal G5 and within $`e`$ of it in the binary64 G5; a value is a discounted
+sum of $`H`$ such rewards. $`\blacksquare`$ The check of $`u`$ is exact, since the entry rewards are
+exactly $`0`$ or $`1`$ in binary64, and $`e`$ is computed in rational arithmetic, so no tolerance
+enters. Of the 1,668 zero-spread datasets, 8 have a candidate equal to the behaviour policy (every
+member's estimate is then exactly zero for the binary64 G5 itself), 1,659 meet the claim's
+condition in all ten bootstrap models, with $`e = 1.2 \times 10^{-16}`$ and hence a binary64
+deviation of at most $`2.4 \times 10^{-15}`$ per member, and for the last one the ten estimates of
+method 7 are equal in rational arithmetic for the binary64 G5 (for method 8 it keeps its recorded
+value). No miss changes, since those datasets' improvements are exactly zero or at least
+$`5.5 \times 10^{-7}`$ of the value range from it. The 35 certifications of method 8 on these
+datasets, 10 of them false, do not occur for the ideal G5: in the study their positive sign comes
+from the binary64 representation of G5's step cost and from rounding, not from the data. No
+statistical conclusion depends on rounding: the confirmatory decisions use miss indicators, and none
+changes.
 
 The development study's values were checked as follows. The core is tested against rational arithmetic on small random
 MDPs (`tests/test_exact_properties.py`), and values computed on a GPU agree with those computed
@@ -1001,4 +1032,7 @@ Proposition 7a added for the boundary $`\varepsilon = 1`$, the two-state example
 study's horizon, Section 3.4 gained the directly measured spread, and Section 8 the paired tests
 under heterogeneity and the definition of the loss. On 2027-01-02 the conditions of Propositions 4, 7a and 8 were stated in
 full, the case $`k = 0`$ was added to Proposition 7, the estimate of $`q`$ was separated from the
-exact formula, and Section 5 gained Proposition 10 with the confirmatory rounding check.
+exact formula, and Section 5 gained Proposition 10 with the confirmatory rounding check. Later the
+same day the zero-spread check was restated for the ideal and the binary64 G5 separately, the
+flagged decisions were rechecked at all four levels, and Proposition 10 gained the normalisation
+tolerance.
